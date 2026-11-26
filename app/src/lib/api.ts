@@ -19,6 +19,27 @@ export interface Account {
   email: string;
 }
 
+/** Where the cloud sync stands (lockin_core::sync::SyncStatus). */
+export interface SyncStatus {
+  /** When the last sync worked; null before the first. */
+  lastSyncAt: string | null;
+  /** Why the last sync failed: a translation key ("sync.error.offline"), or null. */
+  lastError: string | null;
+  /** When a sync last brought rows from the cloud: pages reload then. */
+  lastReceivedAt: string | null;
+  /** Changes here that haven't been sent yet. */
+  waiting: number;
+  /** This computer's data syncs with another account than the one logged in. */
+  otherAccount: boolean;
+}
+
+/** What one sync did. */
+export interface SyncReport {
+  sent: number;
+  received: number;
+  skipped: string[];
+}
+
 export type BlockStatus = "normal" | "moved" | "cancelled";
 
 export interface ClassBlock {
@@ -343,6 +364,13 @@ export const api = {
     invoke<Account>("sign_up", { email, password, inviteCode }),
   logIn: (email: string, password: string) => invoke<Account>("log_in", { email, password }),
   logOut: () => invoke<void>("log_out"),
+
+  /** Null when logged out. */
+  syncStatus: () => invoke<SyncStatus | null>("sync_status"),
+  /** Through the daemon; errors arrive as a key ("sync.error.offline") or text. */
+  syncNow: () => invoke<SyncReport>("sync_now"),
+  /** Use this computer's data with the account logged in now. */
+  syncStartOver: () => invoke<void>("sync_start_over"),
   courses: () => invoke<Course[]>("courses"),
   courseKinds: () => invoke<CourseKind[]>("course_kinds"),
   week: (date: string) => invoke<Week>("week", { date }),

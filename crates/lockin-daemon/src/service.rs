@@ -50,14 +50,21 @@ struct Shared {
     websites_problem: std::sync::Arc<std::sync::Mutex<Option<String>>>,
     /// A tokio Mutex: it stays locked while the stop talks to the database.
     emergency: std::sync::Arc<tokio::sync::Mutex<EmergencyStop>>,
+    /// Held during a cloud sync, so "Sync now" and the sync every 2 minutes
+    /// never run at the same time.
+    cloud_sync: std::sync::Arc<tokio::sync::Mutex<()>>,
+    /// Where the login is (`paths::account_file`; the tests use their own).
+    account_file: std::path::PathBuf,
 }
 
 impl Shared {
-    fn new(started_at: String) -> Shared {
+    fn new(started_at: String, account_file: std::path::PathBuf) -> Shared {
         Shared {
+            account_file,
             started_at,
             websites_problem: Default::default(),
             emergency: Default::default(),
+            cloud_sync: Default::default(),
         }
     }
 
@@ -94,7 +101,8 @@ pub async fn run(pool: db::Pool) -> Result<()> {
         paths::database_file()?.display()
     ));
 
-    let shared = Shared::new(now_text());
+    let account_file = paths::account_file()?;
+    let shared = Shared::new(now_text(), account_file.clone());
     let socket = ipc::socket_path()?;
     let listener = listen(&socket)?;
 
@@ -113,7 +121,6 @@ pub async fn run(pool: db::Pool) -> Result<()> {
     let mut last_sync_attempt: Option<DateTime<Utc>> = None;
 
     let cloud = Cloud::lockin();
-    let account_file = paths::account_file()?;
     let mut refreshing: Option<JoinHandle<()>> = None;
     let mut last_login_check: Option<DateTime<Utc>> = None;
     let mut cloud_syncing: Option<JoinHandle<()>> = None;
@@ -173,6 +180,7 @@ pub async fn run(pool: db::Pool) -> Result<()> {
                         pool.clone(),
                         cloud.clone(),
                         account_file.clone(),
+                        shared.cloud_sync.clone(),
                     )));
                 }
             }
@@ -299,6 +307,30 @@ async fn answer(
                     }
                 }
                 Err(error) => Response::failed(error),
+            };
+        }
+        Request::SyncNow => {
+            let session = match account::load(&shared.account_file) {
+                Ok(Some(session)) => session,
+                Ok(None) => return Response::failed("not logged in"),
+                Err(error) => return Response::failed(error),
+            };
+            let _syncing = shared.cloud_sync.lock().await;
+            return match sync::sync(pool, &Cloud::lockin(), &session, now).await {
+                Ok(report) => {
+                    if report.sent > 0 || report.received > 0 {
+                        say(&format!(
+                            "cloud sync (now): {} sent, {} received",
+                            report.sent, report.received
+                        ));
+                    }
+                    Response {
+                        sync: Some(report),
+                        ..Response::done()
+                    }
+                }
+                // The app shows the key's text.
+                Err(error) => Response::failed(error.key()),
             };
         }
         Request::TestNotification => {
@@ -479,7 +511,13 @@ async fn keep_login_fresh(cloud: Cloud, file: std::path::PathBuf, now_unix: i64)
 
 /// Sync with the cloud when logged in. Says what came and went, and a problem
 /// only when it's new (not every two minutes while offline). Runs as its own task.
-async fn cloud_sync(pool: db::Pool, cloud: Cloud, file: std::path::PathBuf) {
+async fn cloud_sync(
+    pool: db::Pool,
+    cloud: Cloud,
+    file: std::path::PathBuf,
+    lock: std::sync::Arc<tokio::sync::Mutex<()>>,
+) {
+    let _syncing = lock.lock().await;
     let session = match account::load(&file) {
         Ok(Some(session)) => session,
         Ok(None) => return,
@@ -597,7 +635,11 @@ mod tests {
         let listener = listen(&path).unwrap();
         let serving = pool.clone();
         // One Shared for every connection, as in `run`: the emergency stop lives there.
-        let shared = Shared::new("2099-11-04T12:00:00Z".into());
+        // No login: a folder without account.json.
+        let account_file = std::env::temp_dir()
+            .join(format!("lockin-test-{}", lockin_core::new_id()))
+            .join("account.json");
+        let shared = Shared::new("2099-11-04T12:00:00Z".into(), account_file);
         tokio::spawn(async move {
             while let Ok((stream, _)) = listener.accept().await {
                 tokio::spawn(answer_connection(stream, serving.clone(), shared.clone()));
@@ -613,6 +655,14 @@ mod tests {
         let status = response.status.unwrap();
         assert_eq!(status.started_at, "2099-11-04T12:00:00Z");
         assert_eq!(status.last_sync_at, None);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[tokio::test]
+    async fn sync_now_needs_a_login() {
+        let (_pool, path) = test_daemon().await;
+        let error = ipc::send_to(&path, &Request::SyncNow).await.unwrap_err();
+        assert_eq!(error.to_string(), "not logged in");
         let _ = std::fs::remove_file(path);
     }
 

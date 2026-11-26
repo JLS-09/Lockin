@@ -19,6 +19,7 @@ use lockin_core::model::{
     EmergencyStatus, FeedInfo, FeedSync, FilterRule, HistoryImport, PlanResult, SessionDetails,
     SessionEvent, SessionState, StudySession, UrgentItem, WeekClasses, WeekProgress,
 };
+use lockin_core::sync::{self, SyncReport, SyncStatus};
 use lockin_core::{activity, block, db, deadline, import, paths, points, session, urgent};
 use serde::Serialize;
 use tauri::{Emitter, Manager, State};
@@ -776,6 +777,41 @@ async fn log_out() -> CommandResult<()> {
     account::remove(&file).map_err(message)
 }
 
+// ---------- Cloud sync ----------
+//
+// The daemon syncs (every 2 minutes, and on "Sync now" through its socket); the
+// app reads where it stands from the database.
+
+/// Where the sync stands for the account logged in now, or null when logged out.
+#[tauri::command]
+async fn sync_status(pool: State<'_, db::Pool>) -> CommandResult<Option<SyncStatus>> {
+    let session = account::load(&paths::account_file().map_err(message)?).map_err(message)?;
+    let Some(session) = session else {
+        return Ok(None);
+    };
+    sync::status(&pool, Some(&session.user_id))
+        .await
+        .map(Some)
+        .map_err(|error| error.to_string())
+}
+
+/// Ask the daemon to sync now. A sync error arrives as its translation key
+/// ("sync.error.offline").
+#[tauri::command]
+async fn sync_now() -> CommandResult<SyncReport> {
+    let response = ipc::send(&Request::SyncNow).await.map_err(message)?;
+    Ok(response.sync.unwrap_or_default())
+}
+
+/// This computer's data syncs with another account: use it with the account
+/// logged in now from the next sync on (everything here goes to that account).
+#[tauri::command]
+async fn sync_start_over(pool: State<'_, db::Pool>) -> CommandResult<()> {
+    sync::start_over_with_this_account(&pool)
+        .await
+        .map_err(|error| error.to_string())
+}
+
 // ---------- Blocks ----------
 
 /// "Got it" on the schedule changes banner.
@@ -850,6 +886,9 @@ pub fn run() {
             sign_up,
             log_in,
             log_out,
+            sync_status,
+            sync_now,
+            sync_start_over,
             courses,
             course_kinds,
             week,

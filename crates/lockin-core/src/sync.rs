@@ -21,7 +21,8 @@
 //!   (`account::feed_key`) before they leave the computer (`encrypt_url`).
 //! - A database belongs to one account: the first sync remembers it, and logging
 //!   in with another account doesn't sync this database into that one.
-//! - Where it stands is kept in `sync_state` (migration 0014), on this computer only.
+//! - Where it stands is kept in `sync_state` (migration 0014), on this computer only;
+//!   `status` is what the app shows of it.
 
 use std::time::Duration;
 
@@ -77,7 +78,7 @@ fn time_text(time: DateTime<Utc>) -> String {
 }
 
 /// What one sync did.
-#[derive(Debug, Default, Clone, PartialEq, serde::Serialize)]
+#[derive(Debug, Default, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncReport {
     /// Rows sent to the cloud.
@@ -159,10 +160,65 @@ pub async fn sync(
         Err(error) => error.key().to_string(),
     };
     set_state(pool, "last_error", &error).await?;
-    if result.is_ok() {
+    if let Ok(report) = &result {
         set_state(pool, "last_sync_at", &time_text(now)).await?;
+        // The app reloads its pages when this changes (rows came from another computer).
+        if report.received > 0 {
+            set_state(pool, "last_received_at", &time_text(now)).await?;
+        }
     }
     result
+}
+
+/// Where the sync stands, for the app (Settings → Account and the sidebar).
+#[derive(Debug, Default, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncStatus {
+    /// When the last sync worked, RFC 3339 in UTC; None before the first.
+    pub last_sync_at: Option<String>,
+    /// Why the last sync failed: a translation key (`SyncError::key`), or None.
+    pub last_error: Option<String>,
+    /// When the last sync brought rows from the cloud: the app reloads then.
+    pub last_received_at: Option<String>,
+    /// Changes here that haven't been sent yet.
+    pub waiting: u32,
+    /// This database syncs with another account than the one logged in.
+    pub other_account: bool,
+}
+
+/// Where the sync stands for the account logged in now (None: logged out).
+pub async fn status(pool: &Pool, logged_in: Option<&str>) -> Result<SyncStatus, SyncError> {
+    let owner = state(pool, "account").await?;
+    let since = state(pool, "push_mark").await?.unwrap_or_default();
+    // Strictly after the mark: what changed in the second of the last send
+    // goes again to be safe (`sync_once`), but it isn't shown as waiting.
+    let compare = if since.is_empty() { ">=" } else { ">" };
+    let mut waiting = 0;
+    for table in TABLES {
+        let count: i64 = sqlx::query_scalar(&format!(
+            "SELECT COUNT(*) FROM {table} WHERE updated_at {compare} ?"
+        ))
+        .bind(&since)
+        .fetch_one(pool)
+        .await?;
+        waiting += count as u32;
+    }
+    Ok(SyncStatus {
+        last_sync_at: state(pool, "last_sync_at").await?,
+        last_error: state(pool, "last_error").await?.filter(|e| !e.is_empty()),
+        last_received_at: state(pool, "last_received_at").await?,
+        waiting,
+        other_account: matches!((&owner, logged_in), (Some(owner), Some(user)) if owner != user),
+    })
+}
+
+/// Sync this database with the account logged in now from the next sync on,
+/// instead of the one it synced with: everything here is sent to the new
+/// account and its data comes in. Nothing here is deleted. (Settings offers this
+/// when `status` says `other_account`.)
+pub async fn start_over_with_this_account(pool: &Pool) -> Result<(), SyncError> {
+    sqlx::query("DELETE FROM sync_state").execute(pool).await?;
+    Ok(())
 }
 
 async fn sync_once(

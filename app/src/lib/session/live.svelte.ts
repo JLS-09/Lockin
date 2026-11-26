@@ -5,14 +5,23 @@
 // While a session runs, its state is read from the database every second, so
 // the timer and the break credit are always what Rust works out (no copy of the
 // rules here). Without one, every few seconds, to notice when one starts.
-// The daemon is asked whether it's running every 15 seconds.
+// The daemon is asked whether it's running every 15 seconds, and the cloud
+// sync's status (read from the database) comes along. When a sync brought rows
+// from another computer, `cloudChanges` goes up: pages that show data reload.
 //
 // The emergency stop is held open in the daemon: while it's open, the app
 // checks in every 2 seconds (`emergencyKeepOpen`); after 2 minutes the daemon
 // ends the session. When the check-ins stop (the page is left, the app closes),
 // the daemon drops the stop.
 
-import { api, type CurrentSession, type DaemonStatus, type EmergencyStatus } from "$lib/api";
+import {
+  api,
+  type CurrentSession,
+  type DaemonStatus,
+  type EmergencyStatus,
+  type SyncReport,
+  type SyncStatus,
+} from "$lib/api";
 
 const FAST_MS = 1000;
 const SLOW_MS = 5000;
@@ -37,6 +46,13 @@ class LiveSession {
   emergency = $state<EmergencyStatus | null>(null);
   /** The emergency stop that just ended a session, for "Stopped · −50 points". */
   stoppedByEmergency = $state<EmergencyStatus | null>(null);
+  /** Where the cloud sync stands; null when logged out. */
+  cloud = $state<SyncStatus | null>(null);
+  /** Goes up each time a sync brought rows from the cloud: reload what's shown. */
+  cloudChanges = $state(0);
+  /** True while "Sync now" waits for the daemon. */
+  syncing = $state(false);
+  #lastReceivedAt: string | null | undefined = undefined;
 
   /** True from pressing "Emergency stop" until it's closed or done. */
   #holding = false;
@@ -85,6 +101,39 @@ class LiveSession {
       this.daemon = null;
     }
     this.daemonChecked = true;
+    await this.refreshCloud();
+  }
+
+  /** Read the sync's status again (also right after logging in or out). */
+  async refreshCloud() {
+    try {
+      this.cloud = await api.syncStatus();
+    } catch {
+      this.cloud = null;
+    }
+    const received = this.cloud?.lastReceivedAt ?? null;
+    // Not on the first read: only rows that came in while the app was open.
+    if (this.#lastReceivedAt !== undefined && received !== this.#lastReceivedAt) {
+      this.cloudChanges += 1;
+    }
+    this.#lastReceivedAt = received;
+  }
+
+  /**
+   * "Sync now", through the daemon. Returns the report, or the error: a
+   * translation key ("sync.error.offline") or the daemon's text.
+   */
+  async syncNow(): Promise<{ report: SyncReport | null; error: string | null }> {
+    this.syncing = true;
+    try {
+      const report = await api.syncNow();
+      return { report, error: null };
+    } catch (e) {
+      return { report: null, error: String(e) };
+    } finally {
+      this.syncing = false;
+      await this.refreshCloud();
+    }
   }
 
   /** Seconds left until the running session ends. */

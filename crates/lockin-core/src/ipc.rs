@@ -21,9 +21,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::model::EmergencyStatus;
 use crate::paths;
+use crate::sync::SyncReport;
 
 /// How long a request may take before the app gives up on the daemon.
 pub const TIMEOUT_SECONDS: u64 = 3;
+/// `SyncNow` talks to the cloud first, so it may take longer.
+pub const SYNC_TIMEOUT_SECONDS: u64 = 150;
 
 /// The error text when nothing listens on the socket. The app shows it as
 /// "Daemon not running", so it stays one fixed sentence.
@@ -47,6 +50,10 @@ pub enum Request {
     EmergencyCancel,
     /// Show a test notification (Settings → Tray and notifications).
     TestNotification,
+    /// Sync with the cloud now ("Sync now" in Settings, and right after logging
+    /// in). The answer carries `sync`; an error is a translation key
+    /// (`sync.error.*`) when it's one the app knows.
+    SyncNow,
 }
 
 /// The daemon's answer. `ok` false means `error` says why.
@@ -59,6 +66,9 @@ pub struct Response {
     /// Only for `Request::EmergencyKeepOpen`: where the stop stands.
     #[serde(default)]
     pub emergency: Option<EmergencyStatus>,
+    /// Only for `Request::SyncNow`: what the sync did.
+    #[serde(default)]
+    pub sync: Option<SyncReport>,
 }
 
 impl Response {
@@ -68,6 +78,7 @@ impl Response {
             error: None,
             status: None,
             emergency: None,
+            sync: None,
         }
     }
 
@@ -77,6 +88,7 @@ impl Response {
             error: Some(format!("{error:#}")),
             status: None,
             emergency: None,
+            sync: None,
         }
     }
 }
@@ -116,7 +128,11 @@ pub async fn send(request: &Request) -> Result<Response> {
 /// `send`, to a socket at `path` (the tests use their own).
 pub async fn send_to(path: &Path, request: &Request) -> Result<Response> {
     let exchange = exchange(path, request);
-    let response = tokio::time::timeout(Duration::from_secs(TIMEOUT_SECONDS), exchange)
+    let seconds = match request {
+        Request::SyncNow => SYNC_TIMEOUT_SECONDS,
+        _ => TIMEOUT_SECONDS,
+    };
+    let response = tokio::time::timeout(Duration::from_secs(seconds), exchange)
         .await
         .map_err(|_| anyhow!("the Lockin daemon didn't answer"))??;
     if !response.ok {

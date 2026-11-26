@@ -5,8 +5,13 @@
   // Rust (~/.config/lockin/account.json); this panel only learns the email.
   // An invite link (lockin://invite/K7QM-2XWD) opens Settings with ?invite=,
   // which arrives here as `invite` and opens "Create account" with the code.
+  // Logged in, it also shows the cloud sync (phase 5 step 4): when it last
+  // worked, what's waiting, a problem, and Sync now (the daemon syncs). When
+  // this computer's data syncs with another account, it offers to log out or
+  // to add everything here to the account logged in now.
   import { api, type Account } from "$lib/api";
-  import { t, type Key } from "$lib/i18n/index.svelte";
+  import { formatAgo, t, tn, type Key } from "$lib/i18n/index.svelte";
+  import { live } from "$lib/session/live.svelte";
 
   let { invite = null }: { invite?: string | null } = $props();
 
@@ -50,7 +55,54 @@
   /** Rust sends known errors as their translation key. */
   function errorText(error: unknown): string {
     const text = String(error);
-    return text.startsWith("account.error.") ? t(text as Key) : text;
+    return text.startsWith("account.error.") || text.startsWith("sync.error.") ? t(text as Key) : text;
+  }
+
+  let confirmingStartOver = $state(false);
+  let syncMessage = $state<{ text: string; error: boolean } | null>(null);
+
+  // The sync row's main line: what the sync is doing or last did.
+  const syncLine = $derived.by(() => {
+    const cloud = live.cloud;
+    if (live.syncing) return t("sync.syncing");
+    if (cloud?.lastError) return errorText(cloud.lastError);
+    if (cloud?.lastSyncAt) return t("sync.synced", { ago: formatAgo(new Date(cloud.lastSyncAt), live.now) });
+    return t("sync.never");
+  });
+  const syncProblem = $derived(!live.syncing && !!live.cloud?.lastError);
+  const syncSub = $derived.by(() => {
+    if (!live.daemon) return t("sync.noDaemon");
+    const waiting = live.cloud?.waiting ?? 0;
+    return waiting > 0 ? tn("sync.waiting", waiting) : t("sync.upToDate");
+  });
+
+  async function syncNow() {
+    syncMessage = null;
+    const { report, error } = await live.syncNow();
+    if (error) syncMessage = { text: errorText(error), error: true };
+    else if (report && report.sent + report.received > 0)
+      syncMessage = { text: t("sync.result", { sent: report.sent, received: report.received }), error: false };
+    else syncMessage = { text: t("sync.nothingNew"), error: false };
+  }
+
+  /** After logging in: show the sync, and sync right away when the daemon runs. */
+  async function afterLogin() {
+    await live.refreshCloud();
+    if (live.daemon && !live.cloud?.otherAccount) void syncNow();
+  }
+
+  async function startOver() {
+    busy = true;
+    try {
+      await api.syncStartOver();
+      confirmingStartOver = false;
+      await live.refreshCloud();
+      if (live.daemon) await syncNow();
+    } catch (e) {
+      problem = String(e);
+    } finally {
+      busy = false;
+    }
   }
 
   function choose(next: Mode) {
@@ -78,6 +130,7 @@
       notice = mode === "signUp" ? t("account.signedUp") : null;
       password = "";
       inviteCode = "";
+      void afterLogin();
     } catch (e) {
       problem = errorText(e);
     } finally {
@@ -93,6 +146,9 @@
       account = null;
       mode = "logIn";
       notice = null;
+      syncMessage = null;
+      confirmingStartOver = false;
+      await live.refreshCloud();
     } catch (e) {
       problem = String(e);
     } finally {
@@ -117,6 +173,47 @@
       </span>
       <button class="btn btn-small" disabled={busy} onclick={logOut}>{t("account.logOut")}</button>
     </div>
+
+    {#if live.cloud?.otherAccount}
+      <!-- This computer's data belongs to another account: nothing syncs until a choice. -->
+      <div class="row other">
+        <svg class="icon warn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 16H3zM12 10v4M12 17v.5" /></svg>
+        <span class="text">
+          <span class="problem-line">{t("sync.otherAccount")}</span>
+          <span class="sub">{t("sync.otherAccountHint", { email: account.email })}</span>
+          {#if confirmingStartOver}
+            <span class="confirm">
+              <span>{t("sync.confirmStartOver", { email: account.email })}</span>
+              <button class="btn btn-small btn-primary" disabled={busy} onclick={startOver}>{t("sync.add")}</button>
+              <button class="btn btn-small" onclick={() => (confirmingStartOver = false)}>{t("sync.cancel")}</button>
+            </span>
+          {:else}
+            <span class="confirm">
+              <button class="btn btn-small" disabled={busy} onclick={() => (confirmingStartOver = true)}>
+                <span class="ellipsis" title={account.email}>{t("sync.useThisAccount", { email: account.email })}</span>
+              </button>
+            </span>
+          {/if}
+        </span>
+      </div>
+    {:else if live.cloud}
+      <div class="row">
+        {#if syncProblem}
+          <svg class="icon warn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 16H3zM12 10v4M12 17v.5" /></svg>
+        {:else}
+          <svg class="icon" class:spin={live.syncing} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9z" /></svg>
+        {/if}
+        <span class="text">
+          <span class="ellipsis" class:problem-line={syncProblem} title={syncLine}>{syncLine}</span>
+          <span class="sub">{syncSub}</span>
+        </span>
+        <button class="btn btn-small" disabled={busy || live.syncing || !live.daemon} onclick={syncNow}>{t("sync.now")}</button>
+      </div>
+      {#if syncMessage}
+        <p class="panel-hint" class:error={syncMessage.error} role="status">{syncMessage.text}</p>
+      {/if}
+    {/if}
+
     {#if notice}<p class="panel-hint" role="status">{notice}</p>{/if}
     {#if problem}<p class="panel-hint error" role="alert">{problem}</p>{/if}
   {:else}
@@ -262,6 +359,50 @@
   .icon {
     flex: none;
     color: var(--text-faint);
+  }
+
+  .icon.warn {
+    color: var(--status-behind);
+  }
+
+  /* While syncing: the cloud fades gently (opacity only, none with reduce motion). */
+  .icon.spin {
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    50% {
+      opacity: 0.4;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .icon.spin {
+      animation: none;
+    }
+  }
+
+  .row.other {
+    align-items: flex-start;
+    padding-top: var(--space-2);
+  }
+
+  .problem-line {
+    color: var(--status-behind);
+  }
+
+  .confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+  }
+
+  .confirm .btn {
+    max-width: 100%;
   }
 
   .text {

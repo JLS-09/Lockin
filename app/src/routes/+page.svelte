@@ -155,6 +155,18 @@
   data.loadUrgent();
   data.syncIfStale();
 
+  // The cloud sync brought changes from another computer: show them.
+  $effect(() => {
+    if (live.cloudChanges === 0) return;
+    untrack(() => {
+      data.loadCoursesAndRules();
+      data.loadWeek();
+      data.loadToday();
+      data.loadUrgent();
+      data.loadSessions();
+    });
+  });
+
   // Reload whenever the date changes. The old week stays on screen until the
   // new one is there, so nothing flashes.
   $effect(() => {

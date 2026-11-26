@@ -237,6 +237,16 @@ async fn a_class_this_computer_has_under_another_id_is_skipped() {
     assert!(applied.skipped[0].starts_with("class_block another-computers-id"));
 }
 
+#[tokio::test]
+async fn the_status_counts_what_waits() {
+    let pool = database_with_sample().await;
+    let status = sync::status(&pool, Some("user-1")).await.unwrap();
+    // Never synced: everything waits, and the database belongs to nobody yet.
+    assert!(status.waiting > 0);
+    assert_eq!(status.last_sync_at, None);
+    assert!(!status.other_account);
+}
+
 // ---------- Against a local Supabase ----------
 
 fn local() -> Option<(Cloud, String)> {
@@ -434,6 +444,37 @@ async fn accounts_stay_apart() {
         sync::state(&alices, "last_error").await.unwrap().as_deref(),
         Some("sync.error.otherAccount")
     );
+    let status = sync::status(&alices, Some(&bob.user_id)).await.unwrap();
+    assert!(status.other_account);
+    assert_eq!(
+        status.last_error.as_deref(),
+        Some("sync.error.otherAccount")
+    );
+    assert!(
+        !sync::status(&alices, Some(&alice.user_id))
+            .await
+            .unwrap()
+            .other_account
+    );
+
+    // "Use Bob's account": everything on this computer goes to Bob from now on.
+    sync::start_over_with_this_account(&alices).await.unwrap();
+    let report = sync::sync(&alices, &cloud, &bob, now()).await.unwrap();
+    assert!(report.sent > 0);
+    assert_ne!(
+        sql(
+            &database,
+            &format!(
+                "select count(*) from public.class_block where user_id = '{}'",
+                bob.user_id
+            )
+        ),
+        "0"
+    );
+    let status = sync::status(&alices, Some(&bob.user_id)).await.unwrap();
+    assert!(!status.other_account);
+    assert_eq!(status.waiting, 0);
+    assert_eq!(status.last_error, None);
 }
 
 #[tokio::test]

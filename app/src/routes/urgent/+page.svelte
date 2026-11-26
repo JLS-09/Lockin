@@ -8,6 +8,7 @@
   // In the list: Space checks off, Enter opens, Delete removes a deadline.
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import { untrack } from "svelte";
   import { cubicOut } from "svelte/easing";
   import { fade, fly } from "svelte/transition";
 
@@ -17,6 +18,7 @@
   import FeedsPanel from "$lib/components/FeedsPanel.svelte";
   import UrgentRow from "$lib/components/UrgentRow.svelte";
   import { formatDay, t } from "$lib/i18n/index.svelte";
+  import { live } from "$lib/session/live.svelte";
   import { itemKey, UrgentData, type DeadlineFields } from "$lib/urgent/data.svelte";
   import { weekHref } from "$lib/urgent/when";
 
@@ -29,6 +31,11 @@
 
   const data = new UrgentData();
   data.load();
+
+  // The cloud sync brought changes from another computer: show them.
+  $effect(() => {
+    if (live.cloudChanges > 0) untrack(() => data.load());
+  });
 
   // "/urgent?tab=deadlines" (the week page's Deadlines panel) opens that tab.
   const startTab = page.url.searchParams.get("tab");

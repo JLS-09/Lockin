@@ -3,6 +3,7 @@
   // weeks × courses, and under it the activities of the selected cell.
   // The reward card beside it (a theme for a fully green semester) follows in phase 6.
   import { goto } from "$app/navigation";
+  import { untrack } from "svelte";
   import {
     api,
     type Activity,
@@ -13,6 +14,7 @@
   import SemesterGrid, { type Row } from "$lib/components/SemesterGrid.svelte";
   import StatusIcon from "$lib/components/StatusIcon.svelte";
   import { addDays, formatRange, isoDate, parseIsoDate, t } from "$lib/i18n/index.svelte";
+  import { live } from "$lib/session/live.svelte";
   import { kindLabel } from "$lib/week/labels";
   import {
     cellStatus,
@@ -88,6 +90,11 @@
     }
   }
   load();
+
+  // The cloud sync brought changes from another computer: show them.
+  $effect(() => {
+    if (live.cloudChanges > 0) untrack(() => load());
+  });
 
   // Start on this week of the first course, like the mockup starts on a cell.
   $effect(() => {

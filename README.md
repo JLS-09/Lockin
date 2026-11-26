@@ -60,12 +60,15 @@ study sessions that block distracting apps and websites.
   an invite code (an invite link, `lockin://invite/<code>`, opens it with the code filled
   in). While you're logged in, the daemon syncs your data with your account every two
   minutes: the same schedule, activities, deadlines and sessions on every computer, and
-  everything keeps working offline. Everyone shares one Supabase project and sees only
-  their own data; feed links are encrypted before they leave your computer
+  everything keeps working offline. Settings → Account shows when it last synced, what's
+  waiting and any problem, with "Sync account" to sync at once; the sidebar has a cloud
+  line, and open pages show changes from your other computer by themselves. Everyone
+  shares one Supabase project and sees only their own data; feed links are encrypted
+  before they leave your computer
 
 **Planned**
 
-- **Sync status in the app** and setting up a second computer that already has data (phase 5)
+- **A second computer that already has data** joining the same account (phase 5)
 - **Points, streaks, statistics** and a cosmetic shop with themes and pets (phase 6)
 
 ## How it works

@@ -2,7 +2,8 @@
   // Left column from the mockup: logo and navigation, each item with its key.
   // Pressing the key (outside a text field) opens that page.
   // At the bottom: the running study session (pulsing, as in the mockup) and
-  // whether the daemon runs. Points and the streak join that card in phase 6.
+  // whether the daemon runs, plus the cloud sync while logged in (it opens
+  // Settings → Account). Points and the streak join that card in phase 6.
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { api, type Course } from "$lib/api";
@@ -11,7 +12,7 @@
   // The full logo, with "Lockin" already drawn as outlines (no font needed).
   // It uses currentColor, so its colour comes from the CSS `color` below.
   import logo from "$lib/assets/lockin-logo.svg?raw";
-  import { formatAgo, t } from "$lib/i18n/index.svelte";
+  import { formatAgo, t, type Key } from "$lib/i18n/index.svelte";
 
   // Course names and colors for the live card.
   let courses = $state(new Map<string, Course>());
@@ -26,6 +27,21 @@
     const last = live.daemon?.lastSyncAt;
     const synced = last ? t("schedule.lastSync", { ago: formatAgo(new Date(last), live.now) }) : null;
     return [t("daemon.running"), synced].filter(Boolean).join(" · ");
+  });
+
+  // "Cloud · synced 2 min ago", or that it didn't work (the reason as tooltip).
+  const cloudText = $derived.by(() => {
+    const cloud = live.cloud;
+    if (!cloud) return null;
+    if (cloud.otherAccount) return t("sync.sidebarOtherAccount");
+    if (cloud.lastError) return t("sync.sidebarProblem");
+    if (!cloud.lastSyncAt) return t("sync.sidebarNever");
+    return t("sync.sidebar", { ago: formatAgo(new Date(cloud.lastSyncAt), live.now) });
+  });
+  const cloudProblem = $derived(!!live.cloud && (live.cloud.otherAccount || !!live.cloud.lastError));
+  const cloudTitle = $derived.by(() => {
+    const error = live.cloud?.otherAccount ? "sync.otherAccount" : live.cloud?.lastError;
+    return error?.startsWith("sync.") ? t(error as Key) : (cloudText ?? "");
   });
 
   const runningCourse = $derived(
@@ -112,6 +128,14 @@
         <span class="daemon" title={t("daemon.notRunningHint")}>
           <span class="state-dot down" aria-hidden="true"></span>{t("daemon.notRunning")}
         </span>
+      {/if}
+      {#if cloudText}
+        <a class="daemon cloud" href="/settings#account" title={cloudTitle}>
+          <svg class="cloud-icon" class:problem={cloudProblem} width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            {#if cloudProblem}<path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9zM4 4l16 16" />{:else}<path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9z" />{/if}
+          </svg>
+          <span class="ellipsis">{cloudText}</span>
+        </a>
       {/if}
     </div>
   {/if}
@@ -315,10 +339,44 @@
     color: var(--text-muted);
   }
 
+  .status-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .cloud {
+    min-width: 0;
+    text-decoration: none;
+  }
+
+  .cloud:hover {
+    color: var(--text);
+  }
+
+  .cloud .ellipsis {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .cloud-icon {
+    flex: none;
+    color: var(--text-faint);
+  }
+
+  /* A problem: struck through as well as red, so it's not only color. */
+  .cloud-icon.problem {
+    color: var(--status-behind);
+  }
+
   .state-dot {
     flex: none;
     width: 8px;
     height: 8px;
+    /* 12 px wide in all, like the cloud icon under it, so both lines line up. */
+    margin: 0 2px;
     border-radius: 50%;
   }
 
