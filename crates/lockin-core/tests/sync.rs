@@ -514,3 +514,104 @@ async fn another_password_locks_the_feed_link() {
             .contains("paste it again")
     );
 }
+
+/// A database as Lockin made it before stable ids, with random ids that start
+/// with `prefix`: one feed, course, class, template and its activity (done or
+/// not, changed at `changed_at`), and a hand-made activity.
+async fn old_style(prefix: &str, done: bool, changed_at: &str) -> Pool {
+    let pool = db::open_in_memory().await.unwrap();
+    let run = |sql: String| {
+        let pool = pool.clone();
+        async move { sqlx::query(&sql).execute(&pool).await.unwrap() }
+    };
+    run(format!(
+        "INSERT INTO course (id, name, code, updated_at) VALUES
+        ('{prefix}-c', 'Signalen en systemen', 'E702010A', '2099-11-01T10:00:00Z')"
+    ))
+    .await;
+    run(format!(
+        "INSERT INTO calendar_source (id, kind, url, updated_at) VALUES
+        ('{prefix}-f', 'timeedit', '{FEED_URL}', '2099-11-01T10:00:00Z')"
+    ))
+    .await;
+    run(format!(
+        "INSERT INTO class_block (id, source_id, ical_uid, course_id, kind, title,
+                 start_at, end_at, updated_at) VALUES
+        ('{prefix}-b', '{prefix}-f', 'uid-1', '{prefix}-c', 'werkcollege',
+         'E702010A. Signalen en systemen, werkcollege',
+         '2099-11-10T12:30:00Z', '2099-11-10T14:30:00Z', '2099-11-01T10:00:00Z')"
+    ))
+    .await;
+    run(format!(
+        "INSERT INTO activity_template (id, course_id, kind, title, updated_at) VALUES
+        ('{prefix}-t', '{prefix}-c', 'werkcollege', 'Exercises', '2099-11-01T10:00:00Z')"
+    ))
+    .await;
+    run(format!("INSERT INTO activity (id, block_id, template_id, course_id, title, done, updated_at) VALUES
+        ('{prefix}-a', '{prefix}-b', '{prefix}-t', '{prefix}-c', 'Exercises', {}, '{changed_at}'),
+        ('{prefix}-own', '{prefix}-b', NULL, '{prefix}-c', 'Notes from {prefix}', 0, '{changed_at}')",
+        done as i32)).await;
+    pool
+}
+
+async fn live(pool: &Pool, table: &str) -> i64 {
+    sqlx::query_scalar(&format!("SELECT COUNT(*) FROM {table} WHERE deleted = 0"))
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// The laptop already had its own Lockin (the same schedule, its own notes);
+/// the desktop had synced before stable ids existed. After both update and
+/// sync, both hold one course, one class and one template, the later check-off,
+/// and both computers' own activities.
+#[tokio::test]
+async fn a_second_computer_with_its_own_data_joins() {
+    let (cloud, database) = local_or_skip!();
+    let session = new_account(&cloud, &database).await;
+
+    // The desktop synced its random ids before the update...
+    let desktop = old_style("desktop", true, "2099-11-10T16:00:00Z").await;
+    sync::sync(&desktop, &cloud, &session, now()).await.unwrap();
+    // ...then updated: the ids become stable at the next start, and everything goes again.
+    db::stable_ids(&desktop).await.unwrap();
+    let again = sync::sync(&desktop, &cloud, &session, now()).await.unwrap();
+    assert!(again.skipped.is_empty(), "{:?}", again.skipped);
+
+    // The laptop had the same class, its template activity still open (changed
+    // earlier), and its own notes.
+    let laptop = old_style("laptop", false, "2099-11-10T15:00:00Z").await;
+    db::stable_ids(&laptop).await.unwrap();
+    let joined = sync::sync(&laptop, &cloud, &session, now()).await.unwrap();
+    assert!(joined.skipped.is_empty(), "{:?}", joined.skipped);
+    sync::sync(&desktop, &cloud, &session, now()).await.unwrap();
+
+    for (name, pool) in [("desktop", &desktop), ("laptop", &laptop)] {
+        assert_eq!(live(pool, "course").await, 1, "{name}: one course");
+        assert_eq!(live(pool, "class_block").await, 1, "{name}: one class");
+        assert_eq!(live(pool, "calendar_source").await, 1, "{name}: one feed");
+        assert_eq!(
+            live(pool, "activity_template").await,
+            1,
+            "{name}: one template"
+        );
+        assert_eq!(
+            activities(pool).await,
+            vec![
+                ("Exercises".to_string(), true),
+                ("Notes from desktop".to_string(), false),
+                ("Notes from laptop".to_string(), false),
+            ],
+            "{name}: the later check-off, and both computers' notes"
+        );
+        // Every activity points at the class that's there.
+        let orphans: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM activity a JOIN class_block b ON b.id = a.block_id
+             WHERE a.deleted = 0 AND b.deleted = 1",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!(orphans, 0, "{name}: no activity on a retired class");
+    }
+}

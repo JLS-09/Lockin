@@ -13,6 +13,7 @@ use chrono::{DateTime, Utc};
 use sqlx::sqlite::SqlitePool;
 
 use crate::apps::{self, InstalledApp, LOCKIN_APP_ID};
+use crate::ids::stable_id;
 use crate::model::{AppCloses, BlockProfile, BlockedApp, BlockedNow, BlockedSite};
 use crate::{new_id, now_text};
 
@@ -81,14 +82,19 @@ pub async fn add_site(pool: &SqlitePool, profile_id: &str, website: &str) -> Res
     if already > 0 {
         bail!("{domain} is already on this profile");
     }
-    let id = new_id();
-    sqlx::query("INSERT INTO block_site (id, profile_id, domain, updated_at) VALUES (?, ?, ?, ?)")
-        .bind(&id)
-        .bind(profile_id)
-        .bind(&domain)
-        .bind(now_text())
-        .execute(pool)
-        .await?;
+    // The same website on a profile gets the same id on every computer
+    // (ids.rs); adding a removed one again brings it back.
+    let id = stable_id("site", &format!("{profile_id}:{domain}"));
+    sqlx::query(
+        "INSERT INTO block_site (id, profile_id, domain, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (id) DO UPDATE SET deleted = 0, updated_at = excluded.updated_at",
+    )
+    .bind(&id)
+    .bind(profile_id)
+    .bind(&domain)
+    .bind(now_text())
+    .execute(pool)
+    .await?;
     Ok(id)
 }
 
@@ -243,10 +249,15 @@ pub async fn add_app(pool: &SqlitePool, profile_id: &str, app: &InstalledApp) ->
     if already > 0 {
         bail!("{} is already on this profile", app.name);
     }
-    let id = new_id();
+    // The same app on a profile gets the same id on every computer (ids.rs);
+    // adding a removed one again brings it back.
+    let id = stable_id("app", &format!("{profile_id}:{}", app.id));
     sqlx::query(
         "INSERT INTO block_app (id, profile_id, app_id, name, exec_names, flatpak_id, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (id) DO UPDATE SET deleted = 0, name = excluded.name,
+             exec_names = excluded.exec_names, flatpak_id = excluded.flatpak_id,
+             updated_at = excluded.updated_at",
     )
     .bind(&id)
     .bind(profile_id)

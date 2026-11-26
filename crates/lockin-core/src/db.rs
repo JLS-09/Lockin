@@ -11,6 +11,7 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePo
 /// don't need their own sqlx dependency.
 pub type Pool = SqlitePool;
 
+use crate::ids::stable_id;
 use crate::model::{
     CalendarSource, ClassBlock, Course, CourseKind, FeedEvent, FilterRule, HistoryImport,
 };
@@ -35,7 +36,20 @@ pub async fn open(file: &Path) -> Result<SqlitePool> {
 
     let pool = SqlitePoolOptions::new().connect_with(options).await?;
     sqlx::migrate!("./migrations").run(&pool).await?;
+    stable_ids(&pool).await?;
     Ok(pool)
+}
+
+/// Give rows from before stable ids (or from a computer that hasn't updated
+/// yet) their stable id (`ids::make_ids_stable`). When something moved, the
+/// next cloud sync sends everything once, so the cloud gets the new ids.
+pub async fn stable_ids(pool: &SqlitePool) -> Result<()> {
+    if crate::ids::make_ids_stable(pool).await? > 0 {
+        sqlx::query("UPDATE sync_state SET value = '' WHERE name = 'push_mark'")
+            .execute(pool)
+            .await?;
+    }
+    Ok(())
 }
 
 /// An empty in-memory database, handy for tests.
@@ -76,7 +90,8 @@ pub async fn add_source(pool: &SqlitePool, url: &str, kind: &str) -> Result<Stri
         return Ok(id);
     }
 
-    let id = new_id();
+    // The same link gets the same id on every computer (ids.rs).
+    let id = stable_id("feed", url);
     sqlx::query("INSERT INTO calendar_source (id, kind, url, updated_at) VALUES (?, ?, ?, ?)")
         .bind(&id)
         .bind(kind)
@@ -160,10 +175,17 @@ pub async fn find_source_id(pool: &SqlitePool, start_of_id: &str) -> Result<Stri
 /// Add an "ignore" rule on the title, for all sources, and apply it right away.
 /// Returns how many blocks changed.
 pub async fn add_title_rule(pool: &SqlitePool, pattern: &str) -> Result<u32> {
+    // The same rule gets the same id on every computer (ids.rs); adding a
+    // removed rule again brings it back.
     sqlx::query(
-        "INSERT INTO filter_rule (id, field, pattern, updated_at) VALUES (?, 'title', ?, ?)",
+        "INSERT INTO filter_rule (id, field, pattern, updated_at) VALUES (?, 'title', ?, ?)
+         ON CONFLICT (id) DO UPDATE SET deleted = 0, pattern = excluded.pattern,
+                                        updated_at = excluded.updated_at",
     )
-    .bind(new_id())
+    .bind(stable_id(
+        "rule",
+        &format!(":title:{}", pattern.to_lowercase()),
+    ))
     .bind(pattern)
     .bind(now_text())
     .execute(pool)
@@ -275,16 +297,16 @@ pub async fn filter_rules(pool: &SqlitePool) -> Result<Vec<FilterRule>> {
 
 /// Find the course with this code, or add it. Returns its id.
 async fn course_id_for(conn: &mut SqliteConnection, code: &str, name: &str) -> Result<String> {
-    let existing: Option<String> = sqlx::query_scalar("SELECT id FROM course WHERE code = ?")
-        .bind(code)
-        .fetch_optional(&mut *conn)
+    // The same course gets the same id on every computer (ids.rs).
+    let id = stable_id("course", code);
+    let known: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM course WHERE id = ?)")
+        .bind(&id)
+        .fetch_one(&mut *conn)
         .await?;
-
-    if let Some(id) = existing {
+    if known {
         return Ok(id);
     }
 
-    let id = new_id();
     let color = activity::next_course_color(&mut *conn).await?;
     sqlx::query("INSERT INTO course (id, name, code, color, updated_at) VALUES (?, ?, ?, ?, ?)")
         .bind(&id)
@@ -403,7 +425,7 @@ pub async fn save_feed(
                         start_at, end_at, ignored_by_rule, updated_at)
                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 )
-                .bind(new_id())
+                .bind(stable_id("class", &event.uid))
                 .bind(source_id)
                 .bind(&event.uid)
                 .bind(&course_id)
@@ -614,7 +636,7 @@ pub async fn import_history(
                 start_at, end_at, ignored_by_rule, import_id, updated_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
-        .bind(new_id())
+        .bind(stable_id("class", &event.uid))
         .bind(&event.uid)
         .bind(&course_id)
         .bind(&kind)

@@ -62,13 +62,14 @@ study sessions that block distracting apps and websites.
   minutes: the same schedule, activities, deadlines and sessions on every computer, and
   everything keeps working offline. Settings → Account shows when it last synced, what's
   waiting and any problem, with "Sync account" to sync at once; the sidebar has a cloud
-  line, and open pages show changes from your other computer by themselves. Everyone
+  line, and open pages show changes from your other computer by themselves. A computer
+  that already has its own Lockin can join the same account: the same classes, courses
+  and template activities merge instead of showing twice. Everyone
   shares one Supabase project and sees only their own data; feed links are encrypted
   before they leave your computer
 
 **Planned**
 
-- **A second computer that already has data** joining the same account (phase 5)
 - **Points, streaks, statistics** and a cosmetic shop with themes and pets (phase 6)
 
 ## How it works
@@ -280,7 +281,7 @@ checks on every push.
 3. **Deadlines:** manual deadlines, the Ufora feed and the "urgent" list *(done)*
 4. **Study mode:** daemon as a service, blocking, breaks, tray and notifications *(done)*
 5. **Cloud sync** with Supabase: one shared project, an account per person (with an
-   invite code), works offline *(in progress: accounts and the sync work)*
+   invite code), works offline, on several computers *(done)*
 6. **Motivation and insight:** points, streaks, statistics and the shop
 
 ## License

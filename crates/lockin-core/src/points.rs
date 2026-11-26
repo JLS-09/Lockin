@@ -10,6 +10,7 @@ use anyhow::Result;
 use chrono::{DateTime, Utc};
 use sqlx::sqlite::SqlitePool;
 
+use crate::ids::stable_id;
 use crate::model::PointsEntry;
 use crate::{new_id, now_text};
 
@@ -25,11 +26,17 @@ pub async fn add(
     session_id: Option<&str>,
     at: DateTime<Utc>,
 ) -> Result<()> {
+    // For a session, one line per reason, with the same id on every computer
+    // (ids.rs): two daemons running the session don't charge it twice.
+    let id = match session_id {
+        Some(session) => stable_id("points", &format!("{session}:{reason}")),
+        None => new_id(),
+    };
     sqlx::query(
-        "INSERT INTO points_ledger (id, at, points, reason, session_id, updated_at)
+        "INSERT OR IGNORE INTO points_ledger (id, at, points, reason, session_id, updated_at)
          VALUES (?, ?, ?, ?, ?, ?)",
     )
-    .bind(new_id())
+    .bind(id)
     .bind(at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
     .bind(points)
     .bind(reason)

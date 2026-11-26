@@ -416,7 +416,10 @@ pub struct Applied {
 }
 
 /// Write rows fetched from the cloud into a table, keeping the newer version of
-/// each: a row here with a later (or the same) `updated_at` stays as it is.
+/// each: a row here with a later `updated_at` stays as it is. With the same
+/// `updated_at` but other contents, the cloud's version wins, so every computer
+/// ends up the same (e.g. after `ids::make_ids_stable` moved rows a child points
+/// at); an identical row isn't written (nothing to show as received).
 /// A row that breaks a rule here (e.g. a class this computer already has under
 /// another id) is skipped and listed.
 pub async fn apply_rows(
@@ -436,12 +439,18 @@ pub async fn apply_rows(
         .filter(|c| *c != "id")
         .map(|c| format!("{c} = excluded.{c}"))
         .collect();
+    let differs: Vec<String> = columns
+        .iter()
+        .map(|c| format!("excluded.{c} IS NOT {table}.{c}"))
+        .collect();
     let sql = format!(
         "INSERT INTO {table} ({}) VALUES ({placeholders})
          ON CONFLICT (id) DO UPDATE SET {}
-         WHERE excluded.updated_at > {table}.updated_at",
+         WHERE excluded.updated_at > {table}.updated_at
+            OR (excluded.updated_at = {table}.updated_at AND ({}))",
         columns.join(", "),
-        updates.join(", ")
+        updates.join(", "),
+        differs.join(" OR ")
     );
 
     for row in rows {
@@ -453,10 +462,16 @@ pub async fn apply_rows(
                 && column == "url"
                 && let Some(text) = value.as_str()
             {
-                // Can't decrypt (another password): keep it encrypted, the
-                // feed then asks for its link again (`is_locked`).
-                value =
-                    Value::from(decrypt_url(feed_key, text).unwrap_or_else(|| text.to_string()));
+                value = match decrypt_url(feed_key, text) {
+                    Some(url) => Value::from(url),
+                    // Can't decrypt (another password): keep the link this
+                    // computer has, or else keep it encrypted, and the feed
+                    // asks for its link again (`is_locked`).
+                    None => match local_url(connection, &id).await? {
+                        Some(url) if !is_locked(&url) => Value::from(url),
+                        _ => Value::from(text.to_string()),
+                    },
+                };
             }
             query = match value {
                 Value::Null => query.bind(None::<String>),
@@ -472,6 +487,18 @@ pub async fn apply_rows(
         }
     }
     Ok(applied)
+}
+
+/// The feed link this computer has for a source, if it has the source.
+async fn local_url(
+    connection: &mut SqliteConnection,
+    id: &str,
+) -> Result<Option<String>, SyncError> {
+    let url = sqlx::query_scalar("SELECT url FROM calendar_source WHERE id = ?")
+        .bind(id)
+        .fetch_optional(&mut *connection)
+        .await?;
+    Ok(url)
 }
 
 /// The body of a successful answer, or the error it means.

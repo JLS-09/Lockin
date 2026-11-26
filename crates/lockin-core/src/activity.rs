@@ -5,6 +5,7 @@ use chrono::{DateTime, Datelike, Duration, Local, NaiveDate, TimeZone, Utc};
 use sqlx::SqliteConnection;
 use sqlx::sqlite::SqlitePool;
 
+use crate::ids::stable_id;
 use crate::model::{Activity, ActivityTemplate, WeekClasses, WeekProgress};
 use crate::{new_id, now_text};
 
@@ -57,18 +58,55 @@ pub async fn add_template(
     kind: Option<&str>,
     title: &str,
 ) -> Result<u32> {
-    sqlx::query(
-        "INSERT INTO activity_template (id, course_id, kind, title, updated_at)
-         VALUES (?, ?, ?, ?, ?)",
-    )
-    .bind(new_id())
-    .bind(course_id)
-    .bind(kind)
-    .bind(title)
-    .bind(now_text())
-    .execute(pool)
-    .await?;
-    apply_templates(pool).await
+    // The same template gets the same id on every computer (ids.rs). Adding a
+    // removed one again brings it back, with the open activities its removal took.
+    let id = stable_id(
+        "template",
+        &format!("{course_id}:{}:{title}", kind.unwrap_or("")),
+    );
+    let now = now_text();
+    let mut transaction = pool.begin().await?;
+    let mut revived = 0;
+    let removed: Option<bool> =
+        sqlx::query_scalar("SELECT deleted FROM activity_template WHERE id = ?")
+            .bind(&id)
+            .fetch_optional(&mut *transaction)
+            .await?;
+    match removed {
+        None => {
+            sqlx::query(
+                "INSERT INTO activity_template (id, course_id, kind, title, updated_at)
+                 VALUES (?, ?, ?, ?, ?)",
+            )
+            .bind(&id)
+            .bind(course_id)
+            .bind(kind)
+            .bind(title)
+            .bind(&now)
+            .execute(&mut *transaction)
+            .await?;
+        }
+        Some(true) => {
+            sqlx::query("UPDATE activity_template SET deleted = 0, updated_at = ? WHERE id = ?")
+                .bind(&now)
+                .bind(&id)
+                .execute(&mut *transaction)
+                .await?;
+            revived = sqlx::query(
+                "UPDATE activity SET deleted = 0, updated_at = ?
+                 WHERE template_id = ? AND deleted = 1 AND done = 0",
+            )
+            .bind(&now)
+            .bind(&id)
+            .execute(&mut *transaction)
+            .await?
+            .rows_affected() as u32;
+        }
+        // It's there already.
+        Some(false) => {}
+    }
+    transaction.commit().await?;
+    Ok(revived + apply_templates(pool).await?)
 }
 
 /// Remove a template. The activities it made that are not done yet go too;
@@ -138,10 +176,12 @@ pub async fn apply_templates(pool: &SqlitePool) -> Result<u32> {
 
     for (template_id, course_id, title, block_id) in &missing {
         sqlx::query(
-            "INSERT INTO activity (id, block_id, template_id, course_id, title, updated_at)
+            "INSERT OR IGNORE INTO activity
+               (id, block_id, template_id, course_id, title, updated_at)
              VALUES (?, ?, ?, ?, ?, ?)",
         )
-        .bind(new_id())
+        // The same on every computer (ids.rs), so two never make it twice.
+        .bind(stable_id("activity", &format!("{template_id}:{block_id}")))
         .bind(block_id)
         .bind(template_id)
         .bind(course_id)

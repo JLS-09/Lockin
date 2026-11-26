@@ -6,6 +6,7 @@ use chrono::{DateTime, Local, NaiveDate, NaiveTime, TimeZone, Utc};
 use sqlx::sqlite::SqlitePool;
 
 use crate::db::SyncResult;
+use crate::ids::stable_id;
 use crate::model::Deadline;
 use crate::ufora::UforaDeadline;
 use crate::{new_id, now_text};
@@ -215,7 +216,8 @@ pub async fn save_ufora(
                         done, done_at, updated_at)
                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 )
-                .bind(new_id())
+                // The same deadline gets the same id on every computer (ids.rs).
+                .bind(stable_id("deadline", &deadline.uid))
                 .bind(source_id)
                 .bind(&deadline.uid)
                 .bind(&course_id)

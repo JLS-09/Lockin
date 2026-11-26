@@ -13,6 +13,7 @@ use anyhow::{Result, bail};
 use chrono::{DateTime, Datelike, Duration, Local, NaiveDate, NaiveTime, TimeZone, Utc};
 use sqlx::sqlite::SqlitePool;
 
+use crate::ids::stable_id;
 use crate::model::{
     PlanResult, SessionDetails, SessionEvent, SessionState, StudySession, TickResult,
 };
@@ -439,11 +440,18 @@ async fn log(
     at: DateTime<Utc>,
     detail: Option<&str>,
 ) -> Result<()> {
+    // A session starts, ends and is stopped once: those get the same id on
+    // every computer (ids.rs), so two daemons running it write one line.
+    // Breaks can come more than once and keep a random id.
+    let id = match kind {
+        "start" | "end" | "emergency" => stable_id("event", &format!("{session_id}:{kind}")),
+        _ => new_id(),
+    };
     sqlx::query(
-        "INSERT INTO session_event (id, session_id, kind, at, detail, updated_at)
+        "INSERT OR IGNORE INTO session_event (id, session_id, kind, at, detail, updated_at)
          VALUES (?, ?, ?, ?, ?, ?)",
     )
-    .bind(new_id())
+    .bind(id)
     .bind(session_id)
     .bind(kind)
     .bind(time_text(at))

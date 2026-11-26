@@ -10,6 +10,7 @@ pub mod deadline;
 pub mod emergency;
 pub mod filter;
 pub mod i18n;
+pub mod ids;
 pub mod import;
 pub mod ipc;
 pub mod model;
