@@ -2375,6 +2375,7 @@ name = "lockin-app"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "gio",
  "glib",
  "lockin-core",
  "serde",
@@ -2383,6 +2384,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
+ "webkit2gtk",
 ]
 
 [[package]]

@@ -8,6 +8,9 @@
 //! Tauri turns snake_case argument names into camelCase on the JavaScript side:
 //! `block_id` here is `blockId` in `invoke`.
 
+#[cfg(target_os = "linux")]
+mod recovery;
+
 use std::collections::HashMap;
 
 use chrono::{DateTime, Local, NaiveDate, Utc};
@@ -18,9 +21,12 @@ use lockin_core::model::{
     Activity, ActivityTemplate, AppCloses, BlockProfile, ClassBlock, Course, CourseKind, Deadline,
     EmergencyStatus, FeedInfo, FeedSync, FilterRule, HistoryImport, PlanResult, SessionDetails,
     SessionEvent, SessionState, Streak, StudySession, UrgentItem, WeekClasses, WeekProgress,
+    WeekStats,
 };
 use lockin_core::sync::{self, SyncReport, SyncStatus};
-use lockin_core::{activity, block, db, deadline, import, paths, points, session, streak, urgent};
+use lockin_core::{
+    activity, block, db, deadline, import, paths, points, session, stats, streak, urgent,
+};
 use serde::Serialize;
 use tauri::{Emitter, Manager, State};
 
@@ -729,6 +735,18 @@ async fn points_status(pool: State<'_, db::Pool>) -> CommandResult<PointsStatus>
     })
 }
 
+/// The statistics per week, from the week of `from` to the week of `to` (YYYY-MM-DD).
+#[tauri::command]
+async fn week_stats(
+    pool: State<'_, db::Pool>,
+    from: String,
+    to: String,
+) -> CommandResult<Vec<WeekStats>> {
+    stats::weeks(&pool, parse_date(&from)?, parse_date(&to)?, Utc::now())
+        .await
+        .map_err(message)
+}
+
 /// The points each of these sessions cost or earned ("−50 points" on a
 /// stopped one); sessions without points are left out.
 #[tauri::command]
@@ -894,6 +912,11 @@ pub fn run() {
             let file = paths::database_file()?;
             let pool = tauri::async_runtime::block_on(db::open(&file))?;
             app.manage(pool);
+            // Load the page again when its process crashes or hangs.
+            #[cfg(target_os = "linux")]
+            if let Some(window) = app.get_webview_window("main") {
+                window.with_webview(|webview| recovery::watch(&webview.inner()))?;
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -956,6 +979,7 @@ pub fn run() {
             emergency_keep_open,
             emergency_cancel,
             points_status,
+            week_stats,
             session_points,
             last_profile,
             block_profiles,

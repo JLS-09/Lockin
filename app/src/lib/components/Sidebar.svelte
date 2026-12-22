@@ -161,6 +161,8 @@
   nav {
     height: 100%;
     padding: 20px 14px;
+    /* A low window: the menu scrolls instead of falling off the bottom. */
+    overflow-y: auto;
     background: var(--surface-1);
     border-right: 1px solid var(--border);
     display: flex;

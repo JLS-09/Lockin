@@ -111,11 +111,7 @@
   }
 
   .check input {
-    width: 16px;
-    height: 16px;
-    margin: 2px 0 0;
-    flex: none;
-    accent-color: var(--control);
+    margin-top: 2px;
   }
 
   .text {

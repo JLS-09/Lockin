@@ -404,6 +404,37 @@ pub struct Streak {
     pub day_number: Option<i64>,
 }
 
+/// Planned and studied time for one course (`stats.rs`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CourseTime {
+    /// None for sessions that aren't about one course.
+    pub course_id: Option<String>,
+    pub planned_seconds: i64,
+    pub studied_seconds: i64,
+}
+
+/// The statistics of one week (`stats.rs`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WeekStats {
+    /// Monday of the week, e.g. "2026-11-09".
+    pub week: String,
+    pub planned_seconds: i64,
+    /// Without breaks, and without time the computer slept.
+    pub studied_seconds: i64,
+    pub break_taken_seconds: i64,
+    pub break_earned_seconds: i64,
+    pub emergency_stops: i64,
+    /// Sessions that never started.
+    pub missed: i64,
+    pub activities_done: i64,
+    pub activities_total: i64,
+    /// Points earned and lost with studying.
+    pub points: i64,
+    pub courses: Vec<CourseTime>,
+}
+
 /// Where the emergency stop stands, as the daemon answers it (`emergency.rs`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

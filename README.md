@@ -50,6 +50,8 @@ study sessions that block distracting apps and websites.
   (breaks and time the computer slept earn nothing). The streak counts the days with a
   completed session: free days don't break it, a day of only missed sessions or an
   emergency stop does
+- **Statistics:** planned against really studied, per course and per week, for this week or
+  the whole semester, with activities done, break time, emergency stops and your streak
 - **Blocking apps and websites:** your own block profiles (Settings → Block profiles,
   e.g. "Strict" and "Light"), with apps picked from your menu (Flatpaks too) or added by
   program name, and websites. While you study, the daemon closes the apps and blocks the
@@ -74,7 +76,7 @@ study sessions that block distracting apps and websites.
 
 **Planned**
 
-- **Statistics** and a cosmetic shop with themes and pets (phase 6)
+- A cosmetic **shop** with themes and pets (phase 6)
 
 ## How it works
 

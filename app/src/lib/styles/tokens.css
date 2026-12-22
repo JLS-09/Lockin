@@ -52,6 +52,14 @@
   --status-planned: #7a8699;
   --status-active: #d4d7dd;
 
+  /* Charts (Statistics). */
+  --chart-bar: #8f96a3; /* studied */
+  --chart-bar-current: #5a606b; /* this week, not over yet */
+  --chart-plan: #2b303a; /* planned, behind the course's color */
+  --chart-plan-border: #4a505c;
+  --chart-plan-line: #ffffff; /* planned, as a line across a bar */
+  --chart-axis: #3a404c;
+
   /* How much of a course color tints a class block's background (mixed into --bg). */
   --course-tint: 18%;
 
@@ -62,6 +70,7 @@
   --text-md: 14px; /* body text, buttons, navigation */
   --text-title: 15px; /* panel headings */
   --text-lg: 22px; /* page title */
+  --text-xl: 24px; /* the big number on a statistics tile */
   --weight-normal: 400;
   --weight-medium: 500;
   --weight-bold: 600;

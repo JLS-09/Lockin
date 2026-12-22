@@ -81,6 +81,8 @@
   main {
     min-width: 0;
     overflow-y: auto;
+    /* Containing block for .visually-hidden text, so it scrolls with the page. */
+    position: relative;
     padding: var(--space-5) 28px;
   }
 </style>

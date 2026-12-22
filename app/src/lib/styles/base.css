@@ -16,6 +16,8 @@ body {
   font-size: var(--text-md);
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
+  /* The window itself never scrolls, only the page beside the sidebar. */
+  overflow: hidden;
 }
 
 h1,
@@ -139,4 +141,38 @@ select {
   margin: var(--space-2) 10px var(--space-1);
   font-size: var(--text-sm);
   color: var(--text-faint);
+}
+
+/* Checkboxes are drawn here, not by WebKit: its own ones don't follow the theme,
+   and drawing them is suspected of crashing the page on some computers. */
+input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  position: relative;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1.5px solid var(--border-dashed);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  cursor: pointer;
+}
+
+input[type="checkbox"]:checked {
+  border-color: var(--control);
+  background: var(--control);
+}
+
+/* The check mark: two sides of a small box, turned 45 degrees. */
+input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 5px;
+  height: 9px;
+  border: solid var(--control-text);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }

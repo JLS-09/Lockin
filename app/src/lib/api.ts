@@ -274,6 +274,32 @@ export interface CurrentSession {
   pointsSoFar: number;
 }
 
+/** The statistics of one week (`stats.rs`). Times are in seconds. */
+export interface WeekStats {
+  /** Monday of the week, "2026-11-09". */
+  week: string;
+  plannedSeconds: number;
+  /** Without breaks, and without time the computer slept. */
+  studiedSeconds: number;
+  breakTakenSeconds: number;
+  breakEarnedSeconds: number;
+  emergencyStops: number;
+  /** Sessions that never started. */
+  missed: number;
+  activitiesDone: number;
+  activitiesTotal: number;
+  /** Points earned and lost with studying. */
+  points: number;
+  courses: CourseTime[];
+}
+
+export interface CourseTime {
+  /** null for sessions that aren't about one course. */
+  courseId: string | null;
+  plannedSeconds: number;
+  studiedSeconds: number;
+}
+
 /** Your points and your streak (`points.rs`, `streak.rs`). */
 export interface PointsStatus {
   balance: number;
@@ -494,6 +520,8 @@ export const api = {
   emergencyKeepOpen: () => invoke<EmergencyStatus>("emergency_keep_open"),
   /** "Keep studying": close the emergency stop. */
   emergencyCancel: () => invoke<void>("emergency_cancel"),
+  /** The statistics per week, from the week of `from` to that of `to` (YYYY-MM-DD). */
+  weekStats: (from: string, to: string) => invoke<WeekStats[]>("week_stats", { from, to }),
   pointsStatus: () => invoke<PointsStatus>("points_status"),
   /** Points per session ("−50" on a stopped one); sessions without points are missing. */
   sessionPoints: (sessionIds: string[]) =>
