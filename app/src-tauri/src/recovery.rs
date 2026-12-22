@@ -6,7 +6,7 @@
 //! app's output, and loads the page again. Nothing is lost: everything is in
 //! the database, and the daemon runs a study session on its own.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -41,30 +41,69 @@ fn reload_after_a_crash(view: &WebView) {
     });
 }
 
-/// Ask the page to run an empty script every few seconds. When the answer
-/// doesn't come for `HANG`, its process is stopped, which ends in
-/// `reload_after_a_crash`. (WebKit has its own signal for a hanging page, but
-/// it doesn't come for every kind of hang.)
+/// Runs in the page: asks for a new frame and answers how many it has drawn so
+/// far, or -1 while the window isn't in front (then it may draw nothing).
+const SIGN_OF_LIFE: &str = "(() => {
+    requestAnimationFrame(() => (window.lockinFrames = (window.lockinFrames ?? 0) + 1));
+    return document.hasFocus() ? (window.lockinFrames ?? 0) : -1;
+})()";
+
+/// What the page last showed of itself.
+struct Pulse {
+    /// When the question that's still open was asked, if there is one.
+    asked: Option<Instant>,
+    /// The number of frames in the last answer, and since when it's the same.
+    frames: i64,
+    since: Instant,
+}
+
+/// Ask the page for a sign of life every few seconds, and stop its process when
+/// it's stuck, which ends in `reload_after_a_crash`. Two kinds of stuck: no
+/// answer at all, or answers but no new frames (the page runs, but nothing it
+/// does shows). WebKit has its own signal for a hanging page, but it doesn't
+/// come for every kind of hang.
 fn stop_when_hanging(view: &WebView) {
-    // When the question that's still open was asked, if there is one.
-    let asked: Rc<Cell<Option<Instant>>> = Rc::default();
+    let pulse = Rc::new(RefCell::new(Pulse {
+        asked: None,
+        frames: -1,
+        since: Instant::now(),
+    }));
     let view = view.clone();
     glib::timeout_add_seconds_local(ASK_SECONDS, move || {
-        match asked.get() {
-            Some(at) if at.elapsed() > HANG => {
-                eprintln!("lockin: the page process hangs, stopping it");
-                asked.set(None);
-                view.terminate_web_process();
-            }
-            Some(_) => {} // Still waiting for the answer.
-            None => {
-                asked.set(Some(Instant::now()));
-                let answered = asked.clone();
-                // Any answer will do, an error too: then the page is alive.
-                view.evaluate_javascript("0", None, None, None::<&gio::Cancellable>, move |_| {
-                    answered.set(None)
-                });
-            }
+        let mut now = pulse.borrow_mut();
+        let silent = now.asked.is_some_and(|at| at.elapsed() > HANG);
+        // Only after it has drawn something: a page that was just loaded while
+        // the screen is off must not be loaded over and over.
+        let frozen = now.frames > 0 && now.since.elapsed() > HANG;
+        if silent || frozen {
+            let why = if silent {
+                "doesn't answer"
+            } else {
+                "doesn't draw"
+            };
+            eprintln!("lockin: the page {why} any more, stopping its process");
+            now.asked = None;
+            now.frames = -1;
+            drop(now);
+            view.terminate_web_process();
+        } else if now.asked.is_none() {
+            now.asked = Some(Instant::now());
+            drop(now);
+            let pulse = pulse.clone();
+            let answer = move |result: Result<_, glib::Error>| {
+                let mut pulse = pulse.borrow_mut();
+                pulse.asked = None;
+                // An error is an answer too, just without a number.
+                let frames = result
+                    .ok()
+                    .and_then(|value: javascriptcore::Value| value.to_string().parse().ok())
+                    .unwrap_or(-1);
+                if frames != pulse.frames {
+                    pulse.frames = frames;
+                    pulse.since = Instant::now();
+                }
+            };
+            view.evaluate_javascript(SIGN_OF_LIFE, None, None, None::<&gio::Cancellable>, answer);
         }
         glib::ControlFlow::Continue
     });

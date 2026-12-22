@@ -1,7 +1,7 @@
 <script lang="ts">
   // The semester overview, following the semester mockup: a legend, the grid of
   // weeks × courses, and under it the activities of the selected cell.
-  // The reward card beside it (a theme for a fully green semester) follows in phase 6.
+  // Beside them the reward for a fully green semester: the Evergreen theme.
   import { goto } from "$app/navigation";
   import { untrack } from "svelte";
   import {
@@ -27,6 +27,7 @@
   let courses = $state<Course[]>([]);
   let classWeeks = $state<WeekClasses[]>([]);
   let progress = $state<WeekProgress[]>([]);
+  let evergreen = $state(false);
   let error = $state<string | null>(null);
   let loaded = $state(false);
   const now = new Date();
@@ -95,6 +96,12 @@
   $effect(() => {
     if (live.cloudChanges > 0) untrack(() => load());
   });
+
+  // Do you have the Evergreen theme already? Asking also unlocks it when it's earned.
+  api
+    .shopStatus()
+    .then((shop) => (evergreen = shop.items.some((x) => x.id === "evergreen" && x.owned)))
+    .catch((e) => (error = String(e)));
 
   // Start on this week of the first course, like the mockup starts on a cell.
   $effect(() => {
@@ -210,6 +217,7 @@
 
     {#if selected && selectedRow && selectedWeek && selectedStatus}
       {@const monday = parseIsoDate(selectedWeek)}
+      <div class="under">
       <section class="card detail" aria-live="polite">
         <span class="when">
           {t("semester.when", { number: selected.week + 1, range: formatRange(monday, addDays(monday, 4)) })}
@@ -242,6 +250,14 @@
           </ul>
         {/if}
       </section>
+      <a class="card reward" href="/shop">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4" /></svg>
+        <span class="reward-text">
+          <span class="reward-title">{t("semester.reward")}</span>
+          <span class="reward-sub">{t(evergreen ? "semester.rewardOwned" : "semester.rewardHint")}</span>
+        </span>
+      </a>
+      </div>
     {/if}
   {/if}
 </div>
@@ -283,7 +299,7 @@
   .picker {
     appearance: none;
     padding-right: 34px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23e4e6eb' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-image: var(--chevron);
     background-repeat: no-repeat;
     background-position: right 12px center;
   }
@@ -325,8 +341,52 @@
     overflow-x: auto;
   }
 
+  .under {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    align-items: stretch;
+  }
+
+  .reward {
+    flex: 1 1 280px;
+    min-width: 0;
+    padding: 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .reward:hover {
+    border-color: var(--border-dashed);
+  }
+
+  .reward svg {
+    flex: none;
+    color: var(--status-partial);
+  }
+
+  .reward-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .reward-title {
+    font-size: var(--text-md);
+    font-weight: var(--weight-bold);
+  }
+
+  .reward-sub {
+    font-size: var(--text-base);
+    color: var(--text-muted);
+  }
+
   .detail {
-    max-width: 720px;
+    flex: 2 1 420px;
+    min-width: 0;
     padding: 18px;
     display: flex;
     flex-direction: column;

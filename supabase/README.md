@@ -36,7 +36,8 @@ overwrite a newer change. The code is in `crates/lockin-core/src/sync.rs`.
    (Frankfurt)), and a generated database password. Keep that password in your password
    manager; Lockin itself never needs it. Leave the Data API on.
 2. **SQL Editor** → New query: paste all of each file in `migrations/`, oldest first
-   (`20261118120000_lockin_schema.sql`, then `20261118190000_keep_newer.sql`), and press
+   (`20261118120000_lockin_schema.sql`, `20261118190000_keep_newer.sql`, then
+   `20261222210000_shop.sql`), and press
    **Run** for each. Each should end with "Success. No rows returned".
 3. **Authentication** → Sign In / Providers → **Email**: keep it enabled, turn **Confirm
    email off** and save. Keep "Allow new users to sign up" on: the invite hook does the

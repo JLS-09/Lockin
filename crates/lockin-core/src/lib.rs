@@ -19,6 +19,7 @@ pub mod paths;
 pub mod points;
 pub mod session;
 pub mod settings;
+pub mod shop;
 pub mod stats;
 pub mod streak;
 pub mod sync;

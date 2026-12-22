@@ -1,0 +1,240 @@
+/*
+ * The shop's themes: other values for the color tokens in tokens.css. A theme
+ * is on when an element has its data-theme: <html> for the whole app, or a box
+ * in the shop for a preview. The default ("dark") is in tokens.css itself.
+ *
+ * The background, cards, text and accent are the mockup's; the shades between
+ * them are mixed from those. Text reaches 4.5:1 on every surface and status
+ * icons 3:1 (WCAG AA). The status colors are the same in every dark theme and a
+ * bit darker in the light ones, so "done" and "behind" always read the same.
+ */
+
+/* Deep Space */
+[data-theme="space"] {
+  color-scheme: dark;
+  --bg: #0f1024;
+  --surface-1: #151630;
+  --surface-2: #1b1d3d;
+  --surface-hover: #232545;
+  --surface-active: #2f2c54;
+  --border: #252746;
+  --border-strong: #333554;
+  --border-dashed: #484967;
+  --grid-line: #212343;
+  --today-column: rgb(255 255 255 / 0.03);
+  --pill: #2b2d4c;
+  --tag: #2f3150;
+  --cancelled-surface: #161833;
+  --session-surface: #252549;
+  --session-live-surface: #2f2c54;
+  --session-border: #564981;
+  --kbd: rgb(0 0 0 / 0.18);
+  --overlay: rgb(15 16 36 / 0.6);
+  --text: #e6e4fb;
+  --text-muted: #a9a6d6;
+  --text-faint: #9794c1;
+  --text-done: #a4a1d1;
+  --text-ignored: #a19ecd;
+  --text-none: #545474;
+  --control: #c59bff;
+  --control-hover: #d6b9ff;
+  --control-text: #0f1024;
+  --status-active: #c59bff;
+  --chart-bar: #9878c8;
+  --chart-bar-current: #614f87;
+  --chart-plan: #2b2d4c;
+  --chart-plan-border: #545572;
+  --chart-plan-line: #e6e4fb;
+  --chart-axis: #444563;
+  --status-done: #4caf7a;
+  --status-done-text: #7fcf9f;
+  --status-behind: #e05d5d;
+  --status-behind-text: #ef8a8a;
+  --status-partial: #e0a050;
+  --status-planned: #7a8699;
+  --text-cancelled: #ef8a8a;
+}
+
+/* Retro Terminal */
+[data-theme="retro"] {
+  color-scheme: dark;
+  --bg: #0b100c;
+  --surface-1: #101812;
+  --surface-2: #142017;
+  --surface-hover: #1b281e;
+  --surface-active: #1b3521;
+  --border: #1c2a20;
+  --border-strong: #28392c;
+  --border-dashed: #384e3d;
+  --grid-line: #19261c;
+  --today-column: rgb(255 255 255 / 0.03);
+  --pill: #213125;
+  --tag: #243528;
+  --cancelled-surface: #101a13;
+  --session-surface: #182b1c;
+  --session-live-surface: #1b3521;
+  --session-border: #295e34;
+  --kbd: rgb(0 0 0 / 0.18);
+  --overlay: rgb(11 16 12 / 0.6);
+  --text: #b8f0c2;
+  --text-muted: #7fb98b;
+  --text-faint: #71a57c;
+  --text-done: #7cb487;
+  --text-ignored: #79b185;
+  --text-none: #3f5c45;
+  --control: #4fd16b;
+  --control-hover: #84df97;
+  --control-text: #0b100c;
+  --status-active: #4fd16b;
+  --chart-bar: #3ea153;
+  --chart-bar-current: #2a6737;
+  --chart-plan: #213125;
+  --chart-plan-border: #425a47;
+  --chart-plan-line: #b8f0c2;
+  --chart-axis: #354a39;
+  --status-done: #4caf7a;
+  --status-done-text: #7fcf9f;
+  --status-behind: #e05d5d;
+  --status-behind-text: #ef8a8a;
+  --status-partial: #e0a050;
+  --status-planned: #7a8699;
+  --text-cancelled: #ef8a8a;
+}
+
+/* Pastel */
+[data-theme="pastel"] {
+  color-scheme: light;
+  --bg: #f6f1f4;
+  --surface-1: #ffffff;
+  --surface-2: #f9f6f8;
+  --surface-hover: #eee9ec;
+  --surface-active: #eadae3;
+  --border: #e4dfe2;
+  --border-strong: #d1ccd1;
+  --border-dashed: #b9b4b9;
+  --grid-line: #eeeeee;
+  --today-column: rgb(0 0 0 / 0.03);
+  --pill: #e6e1e4;
+  --tag: #e2dde0;
+  --cancelled-surface: #f0ebee;
+  --session-surface: #efe4eb;
+  --session-live-surface: #eadae3;
+  --session-border: #d5b0c5;
+  --kbd: rgb(0 0 0 / 0.12);
+  --overlay: rgb(246 241 244 / 0.6);
+  --text: #2b2630;
+  --text-muted: #6b6270;
+  --text-faint: #736b78;
+  --text-done: #6f6674;
+  --text-ignored: #726977;
+  --text-cancelled: #b63a3a;
+  --text-none: #b7b1b9;
+  --control: #a34f7e;
+  --control-hover: #8b436b;
+  --control-text: #ffffff;
+  --status-done: #2f8a57;
+  --status-done-text: #28764a;
+  --status-behind: #c23f3f;
+  --status-behind-text: #b63a3a;
+  --status-partial: #96600f;
+  --status-planned: #6b7688;
+  --status-active: #a34f7e;
+  --chart-bar: #b8789c;
+  --chart-bar-current: #d1a8bf;
+  --chart-plan: #eeeeee;
+  --chart-plan-border: #c4c2c5;
+  --chart-plan-line: #2b2630;
+  --chart-axis: #d5d4d6;
+}
+
+/* Paper */
+[data-theme="paper"] {
+  color-scheme: light;
+  --bg: #f4f5f7;
+  --surface-1: #ffffff;
+  --surface-2: #f8f8fa;
+  --surface-hover: #ebedef;
+  --surface-active: #dcdff1;
+  --border: #e1e2e4;
+  --border-strong: #cdcfd2;
+  --border-dashed: #b3b5b9;
+  --grid-line: #ededee;
+  --today-column: rgb(0 0 0 / 0.03);
+  --pill: #e3e4e7;
+  --tag: #dee0e2;
+  --cancelled-surface: #eeeff1;
+  --session-surface: #e6e8f3;
+  --session-live-surface: #dcdff1;
+  --session-border: #afb6e5;
+  --kbd: rgb(0 0 0 / 0.12);
+  --overlay: rgb(244 245 247 / 0.6);
+  --text: #1d2129;
+  --text-muted: #5d6472;
+  --text-faint: #666d7a;
+  --text-done: #626876;
+  --text-ignored: #656b79;
+  --text-cancelled: #b63a3a;
+  --text-none: #b0b4bb;
+  --control: #4757c9;
+  --control-hover: #3c4aab;
+  --control-text: #ffffff;
+  --status-done: #2f8a57;
+  --status-done-text: #28764a;
+  --status-behind: #c23f3f;
+  --status-behind-text: #b63a3a;
+  --status-partial: #96600f;
+  --status-planned: #6b7688;
+  --status-active: #4757c9;
+  --chart-bar: #727ed4;
+  --chart-bar-current: #a6aee2;
+  --chart-plan: #ededee;
+  --chart-plan-border: #c0c1c3;
+  --chart-plan-line: #1d2129;
+  --chart-axis: #d2d3d4;
+}
+
+/* Evergreen */
+[data-theme="evergreen"] {
+  color-scheme: dark;
+  --bg: #101a15;
+  --surface-1: #15221b;
+  --surface-2: #1a2a21;
+  --surface-hover: #223229;
+  --surface-active: #243d2f;
+  --border: #24342b;
+  --border-strong: #324239;
+  --border-dashed: #46554d;
+  --grid-line: #203027;
+  --today-column: rgb(255 255 255 / 0.03);
+  --pill: #2a3a31;
+  --tag: #2e3e35;
+  --cancelled-surface: #16241c;
+  --session-surface: #1f3328;
+  --session-live-surface: #243d2f;
+  --session-border: #37604a;
+  --kbd: rgb(0 0 0 / 0.18);
+  --overlay: rgb(16 26 21 / 0.6);
+  --text: #e3efe7;
+  --text-muted: #9fbfac;
+  --text-faint: #8eab9a;
+  --text-done: #9bbaa7;
+  --text-ignored: #98b7a4;
+  --text-none: #506459;
+  --control: #6cc596;
+  --control-hover: #98d6b6;
+  --control-text: #101a15;
+  --status-active: #6cc596;
+  --chart-bar: #559a76;
+  --chart-bar-current: #39674f;
+  --chart-plan: #2a3a31;
+  --chart-plan-border: #526158;
+  --chart-plan-line: #e3efe7;
+  --chart-axis: #425149;
+  --status-done: #4caf7a;
+  --status-done-text: #7fcf9f;
+  --status-behind: #e05d5d;
+  --status-behind-text: #ef8a8a;
+  --status-partial: #e0a050;
+  --status-planned: #7a8699;
+  --text-cancelled: #ef8a8a;
+}

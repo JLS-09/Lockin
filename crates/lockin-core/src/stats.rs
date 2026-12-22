@@ -32,7 +32,7 @@ fn week_of(time: &str) -> Result<NaiveDate> {
 /// what the daemon watched wins: the session's study points (these arrive from
 /// your other computer too) or what this computer watched, whichever is more.
 /// Sessions from before that was recorded aren't in the answer.
-async fn watched(pool: &SqlitePool) -> Result<HashMap<String, i64>> {
+pub(crate) async fn watched(pool: &SqlitePool) -> Result<HashMap<String, i64>> {
     let mut found: HashMap<String, i64> =
         sqlx::query_as("SELECT session_id, watched_seconds FROM session_watch")
             .fetch_all(pool)

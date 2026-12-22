@@ -1,11 +1,12 @@
 /*
  * Design tokens: every color, size and duration the UI uses.
  * Components only use these variables, never raw values, so a shop theme
- * is just another set of values for the same names.
+ * (themes.css) is just another set of values for the same names.
  * The values come from the UI mockups.
  */
 
-:root {
+:root,
+[data-theme="dark"] {
   color-scheme: dark;
 
   /* Surfaces, from back to front. */
@@ -59,6 +60,13 @@
   --chart-plan-border: #4a505c;
   --chart-plan-line: #ffffff; /* planned, as a line across a bar */
   --chart-axis: #3a404c;
+
+}
+
+/* Everything that isn't a color: the same in every theme. */
+:root {
+  /* The arrow on a dropdown, in a grey that shows on light and dark. */
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a92a0' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
 
   /* How much of a course color tints a class block's background (mixed into --bg). */
   --course-tint: 18%;

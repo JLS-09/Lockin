@@ -274,6 +274,25 @@ export interface CurrentSession {
   pointsSoFar: number;
 }
 
+/** An item of the shop (`shop.rs`, `shop.json`). Its texts are `shop.item.<id>.name` / `.desc`. */
+export interface ShopItem {
+  id: string;
+  /** "theme"; pets, accessories and so on follow. */
+  kind: "theme";
+  /** In points; 0 when it isn't for sale. */
+  price: number;
+  /** How you get it without paying; null = for sale. */
+  unlock: "start" | "greenSemester" | null;
+  owned: boolean;
+  /** In use now; one per kind. */
+  active: boolean;
+}
+
+export interface ShopStatus {
+  balance: number;
+  items: ShopItem[];
+}
+
 /** The statistics of one week (`stats.rs`). Times are in seconds. */
 export interface WeekStats {
   /** Monday of the week, "2026-11-09". */
@@ -311,6 +330,8 @@ export interface PointsStatus {
     /** Which day of the streak today is, or will be after a completed session;
      *  null when today can't count any more (the emergency button). */
     dayNumber: number | null;
+    /** A day needs this many minutes of studying to count. */
+    minutesNeeded: number;
   };
 }
 
@@ -522,6 +543,10 @@ export const api = {
   emergencyCancel: () => invoke<void>("emergency_cancel"),
   /** The statistics per week, from the week of `from` to that of `to` (YYYY-MM-DD). */
   weekStats: (from: string, to: string) => invoke<WeekStats[]>("week_stats", { from, to }),
+  shopStatus: () => invoke<ShopStatus>("shop_status"),
+  buyItem: (itemId: string) => invoke<void>("buy_item", { itemId }),
+  /** Use an item you own instead of the one of its kind in use now. */
+  useItem: (itemId: string) => invoke<void>("use_item", { itemId }),
   pointsStatus: () => invoke<PointsStatus>("points_status"),
   /** Points per session ("−50" on a stopped one); sessions without points are missing. */
   sessionPoints: (sessionIds: string[]) =>

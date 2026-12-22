@@ -47,11 +47,14 @@ study sessions that block distracting apps and websites.
   break), its log and an emergency stop: keep it open for two minutes and the daemon
   ends the session, for 50 penalty points and without points for that session (closing it or leaving the page cancels it)
 - **Points and a streak:** 1 point per minute studied, paid out when the session ends
-  (breaks and time the computer slept earn nothing). The streak counts the days with a
-  completed session: free days don't break it, a day of only missed sessions or an
-  emergency stop does
+  (breaks and time the computer slept earn nothing). The streak counts the days with
+  30 minutes or more: free days don't break it, a missed session you don't make up
+  for or an emergency stop does
 - **Statistics:** planned against really studied, per course and per week, for this week or
   the whole semester, with activities done, break time, emergency stops and your streak
+- **Shop:** spend your points on themes (dark and light ones), with a live preview before
+  you buy. One can't be bought, only unlocked with a fully green semester. Points never
+  buy breaks or unblocking
 - **Blocking apps and websites:** your own block profiles (Settings → Block profiles,
   e.g. "Strict" and "Light"), with apps picked from your menu (Flatpaks too) or added by
   program name, and websites. While you study, the daemon closes the apps and blocks the
@@ -76,7 +79,7 @@ study sessions that block distracting apps and websites.
 
 **Planned**
 
-- A cosmetic **shop** with themes and pets (phase 6)
+- **Pets**, backgrounds and effects in the shop (phase 6)
 
 ## How it works
 

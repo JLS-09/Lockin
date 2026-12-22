@@ -4,6 +4,7 @@
   // keeps the language in step with the one saved for the daemon.
   import "@fontsource-variable/inter";
   import "$lib/styles/tokens.css";
+  import "$lib/styles/themes.css";
   import "$lib/styles/base.css";
 
   import { onMount } from "svelte";
@@ -13,11 +14,18 @@
   import Sidebar from "$lib/components/Sidebar.svelte";
   import { i18n } from "$lib/i18n/index.svelte";
   import { live } from "$lib/session/live.svelte";
+  import { theme } from "$lib/shop/theme.svelte";
 
   let { children } = $props();
 
   // Follow the running session and the daemon on every page (sidebar, week, session).
   $effect(() => live.follow());
+
+  // The theme in use: at the start, and when the cloud sync brought changes.
+  $effect(() => {
+    void live.cloudChanges;
+    theme.load();
+  });
 
   onMount(() => {
     // A language chosen in Settings is saved for the daemon too; that one wins.

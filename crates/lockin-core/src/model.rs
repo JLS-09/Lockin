@@ -402,6 +402,40 @@ pub struct Streak {
     /// Which day of the streak today is, or will be after a completed session.
     /// None when today can't count any more (the emergency button).
     pub day_number: Option<i64>,
+    /// A day needs this many minutes of studying to count.
+    pub minutes_needed: i64,
+}
+
+/// One item of the shop, as in `shop.json`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogItem {
+    pub id: String,
+    /// "theme"; pets, accessories and so on follow.
+    pub kind: String,
+    /// In points; 0 when it isn't for sale.
+    pub price: i64,
+    /// How you get it without paying: "start" or "greenSemester". None = for sale.
+    pub unlock: Option<String>,
+}
+
+/// An item with whether it's yours (`shop::status`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShopItem {
+    #[serde(flatten)]
+    pub item: CatalogItem,
+    pub owned: bool,
+    /// In use now; one per kind.
+    pub active: bool,
+}
+
+/// The shop page: your points and every item.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShopStatus {
+    pub balance: i64,
+    pub items: Vec<ShopItem>,
 }
 
 /// Planned and studied time for one course (`stats.rs`).

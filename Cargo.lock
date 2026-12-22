@@ -2377,6 +2377,7 @@ dependencies = [
  "chrono",
  "gio",
  "glib",
+ "javascriptcore-rs",
  "lockin-core",
  "serde",
  "serde_json",

@@ -10,6 +10,8 @@
 
 #[cfg(target_os = "linux")]
 mod recovery;
+#[cfg(target_os = "linux")]
+mod scrolling;
 
 use std::collections::HashMap;
 
@@ -20,12 +22,12 @@ use lockin_core::ipc::{self, DaemonStatus, Request};
 use lockin_core::model::{
     Activity, ActivityTemplate, AppCloses, BlockProfile, ClassBlock, Course, CourseKind, Deadline,
     EmergencyStatus, FeedInfo, FeedSync, FilterRule, HistoryImport, PlanResult, SessionDetails,
-    SessionEvent, SessionState, Streak, StudySession, UrgentItem, WeekClasses, WeekProgress,
-    WeekStats,
+    SessionEvent, SessionState, ShopStatus, Streak, StudySession, UrgentItem, WeekClasses,
+    WeekProgress, WeekStats,
 };
 use lockin_core::sync::{self, SyncReport, SyncStatus};
 use lockin_core::{
-    activity, block, db, deadline, import, paths, points, session, stats, streak, urgent,
+    activity, block, db, deadline, import, paths, points, session, shop, stats, streak, urgent,
 };
 use serde::Serialize;
 use tauri::{Emitter, Manager, State};
@@ -747,6 +749,26 @@ async fn week_stats(
         .map_err(message)
 }
 
+/// The shop: your points, and every item with whether you own and use it.
+#[tauri::command]
+async fn shop_status(pool: State<'_, db::Pool>) -> CommandResult<ShopStatus> {
+    shop::status(&pool, Utc::now()).await.map_err(message)
+}
+
+/// Buy an item with your points.
+#[tauri::command]
+async fn buy_item(pool: State<'_, db::Pool>, item_id: String) -> CommandResult<()> {
+    shop::buy(&pool, &item_id, Utc::now())
+        .await
+        .map_err(message)
+}
+
+/// Use an item you own instead of the one of its kind in use now.
+#[tauri::command]
+async fn use_item(pool: State<'_, db::Pool>, item_id: String) -> CommandResult<()> {
+    shop::use_item(&pool, &item_id).await.map_err(message)
+}
+
 /// The points each of these sessions cost or earned ("−50 points" on a
 /// stopped one); sessions without points are left out.
 #[tauri::command]
@@ -915,7 +937,10 @@ pub fn run() {
             // Load the page again when its process crashes or hangs.
             #[cfg(target_os = "linux")]
             if let Some(window) = app.get_webview_window("main") {
-                window.with_webview(|webview| recovery::watch(&webview.inner()))?;
+                window.with_webview(|webview| {
+                    scrolling::on_the_page_itself(&webview.inner());
+                    recovery::watch(&webview.inner());
+                })?;
             }
             Ok(())
         })
@@ -980,6 +1005,9 @@ pub fn run() {
             emergency_cancel,
             points_status,
             week_stats,
+            shop_status,
+            buy_item,
+            use_item,
             session_points,
             last_profile,
             block_profiles,

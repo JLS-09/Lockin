@@ -1,5 +1,7 @@
 <script lang="ts">
-  // Settings. Not in the mockups; built in the style of the panels.
+  // Settings. Not in the mockups; built in the style of the panels, in tabs like
+  // the Shop's. Only the open tab is on the page.
+  // A link opens the right tab by its #hash or ?course=.
   // - Account: log in, or make an account with an invite code (an invite link
   //   opens Settings with ?invite=<code>#account)
   // - Schedule: the TimeEdit feeds (the week page links here with #schedule)
@@ -9,7 +11,7 @@
   // - Block profiles: the apps a study session closes (the session dialog links here with #profiles)
   // - Tray and notifications: which notifications the daemon sends
   // - Language (also saved for the daemon, which speaks the same language)
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { page } from "$app/state";
   import { api, type ActivityTemplate, type Course, type CourseKind } from "$lib/api";
   import AccountPanel from "$lib/components/AccountPanel.svelte";
@@ -45,12 +47,34 @@
     }
   }
 
+  const tabs = [
+    { id: "schedule", label: "settings.tab.schedule" },
+    { id: "courses", label: "settings.courses" },
+    { id: "profiles", label: "profiles.title" },
+    { id: "account", label: "account.label" },
+    { id: "general", label: "settings.tab.general" },
+  ] as const;
+  type Tab = (typeof tabs)[number]["id"];
+
+  let tab = $state<Tab>("schedule");
+
+  // The address says which tab: also when Settings is open already.
+  $effect(() => {
+    const hash = page.url.hash.slice(1);
+    const found = tabs.find((x) => x.id === hash)?.id;
+    if (wanted) tab = "courses";
+    else if (invite) tab = "account";
+    else if (found) tab = found;
+  });
+
   // Load, then scroll to the course the class panel asked for.
-  load().then(async () => {
-    await tick();
-    if (wanted) document.getElementById(`course-${wanted}`)?.scrollIntoView({ block: "start" });
-    else if (page.url.hash === "#profiles") document.getElementById("profiles")?.scrollIntoView({ block: "start" });
-    else if (page.url.hash === "#account") document.getElementById("account")?.scrollIntoView({ block: "start" });
+  const loading = load();
+  $effect(() => {
+    if (!wanted) return;
+    const id = `course-${wanted}`;
+    untrack(() => loading)
+      .then(tick)
+      .then(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
   });
 
   // The app switches at once; the daemon (tray, notifications) follows on its next tick.
@@ -97,50 +121,60 @@
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
-  <AccountPanel {invite} />
-  <SchedulePanel onChange={reloadCourses} />
-  <RulesPanel onChange={reloadCourses} />
-
-  <section aria-labelledby="courses-heading" class="courses">
-    <h2 class="section-title" id="courses-heading">{t("settings.courses")}</h2>
-    <p class="intro">{t("template.intro")}</p>
-    {#if loaded && courses.length === 0}
-      <p class="intro">{t("settings.noCourses")}</p>
-    {/if}
-    {#each courses as course (course.id)}
-      <CourseTemplates
-        {course}
-        kinds={kinds.filter((k) => k.courseId === course.id).map((k) => k.kind)}
-        templates={templates.filter((x) => x.courseId === course.id)}
-        highlighted={course.id === wanted}
-        onAdd={(kind, title) => addTemplate(course.id, kind, title)}
-        onRemove={removeTemplate}
-      />
+  <div class="tabs" role="tablist" aria-label={t("nav.settings")}>
+    {#each tabs as item (item.id)}
+      <button class="tab" role="tab" aria-selected={tab === item.id} onclick={() => (tab = item.id)}>
+        {t(item.label)}
+      </button>
     {/each}
-  </section>
+  </div>
 
-  <BlockProfilesPanel />
-
-  <NotificationsPanel />
-
-  <section class="panel language" aria-labelledby="language-heading">
-    <div class="panel-head">
-      <h2 class="panel-title" id="language-heading">{t("language.label")}</h2>
-    </div>
-    <p class="intro">{t("language.hint")}</p>
-    <div class="choice" role="group" aria-labelledby="language-heading">
-      {#each locales as locale (locale)}
-        <button
-          class="btn"
-          class:btn-primary={i18n.locale === locale}
-          aria-pressed={i18n.locale === locale}
-          onclick={() => chooseLanguage(locale)}
-        >
-          {names[locale]}
-        </button>
+  {#if tab === "schedule"}
+    <SchedulePanel onChange={reloadCourses} />
+    <RulesPanel onChange={reloadCourses} />
+  {:else if tab === "courses"}
+    <section aria-labelledby="courses-heading" class="courses">
+      <h2 class="section-title" id="courses-heading">{t("settings.courses")}</h2>
+      <p class="intro">{t("template.intro")}</p>
+      {#if loaded && courses.length === 0}
+        <p class="intro">{t("settings.noCourses")}</p>
+      {/if}
+      {#each courses as course (course.id)}
+        <CourseTemplates
+          {course}
+          kinds={kinds.filter((k) => k.courseId === course.id).map((k) => k.kind)}
+          templates={templates.filter((x) => x.courseId === course.id)}
+          highlighted={course.id === wanted}
+          onAdd={(kind, title) => addTemplate(course.id, kind, title)}
+          onRemove={removeTemplate}
+        />
       {/each}
-    </div>
-  </section>
+    </section>
+  {:else if tab === "profiles"}
+    <BlockProfilesPanel />
+  {:else if tab === "account"}
+    <AccountPanel {invite} />
+  {:else}
+    <NotificationsPanel />
+    <section class="panel language" aria-labelledby="language-heading">
+      <div class="panel-head">
+        <h2 class="panel-title" id="language-heading">{t("language.label")}</h2>
+      </div>
+      <p class="intro">{t("language.hint")}</p>
+      <div class="choice" role="group" aria-labelledby="language-heading">
+        {#each locales as locale (locale)}
+          <button
+            class="btn"
+            class:btn-primary={i18n.locale === locale}
+            aria-pressed={i18n.locale === locale}
+            onclick={() => chooseLanguage(locale)}
+          >
+            {names[locale]}
+          </button>
+        {/each}
+      </div>
+    </section>
+  {/if}
 </div>
 
 <style>
@@ -160,7 +194,6 @@
   .section-title {
     font-size: var(--text-title);
     font-weight: var(--weight-bold);
-    margin-top: var(--space-3);
   }
 
   .intro {
@@ -176,10 +209,6 @@
     display: flex;
     gap: var(--space-2);
     padding: 0 10px var(--space-2);
-  }
-
-  .language {
-    margin-top: var(--space-3);
   }
 
   .courses {

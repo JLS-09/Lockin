@@ -180,7 +180,7 @@ reset role;
 
 -- Every synced table has row-level security on.
 select pg_temp.check(
-    (select bool_and(c.relrowsecurity) and count(*) = 17
+    (select bool_and(c.relrowsecurity) and count(*) = 18
      from pg_class c join pg_namespace n on n.oid = c.relnamespace
      where n.nspname = 'public' and c.relkind = 'r'),
     'row-level security is on for all 17 tables');

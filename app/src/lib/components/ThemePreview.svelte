@@ -1,0 +1,104 @@
+<script lang="ts">
+  // "Trying on" in the shop, from the Shop mockup: a tiny week view in a theme's
+  // own colors. The box has the theme's data-theme, so everything in it uses the
+  // real tokens and always looks like the app will.
+  import StatusIcon from "$lib/components/StatusIcon.svelte";
+  import { t } from "$lib/i18n/index.svelte";
+
+  let { theme }: { theme: string } = $props();
+</script>
+
+<div class="preview" data-theme={theme} aria-hidden="true">
+  <div class="head">
+    <span class="week">{t("shop.previewWeek")}</span>
+    <span class="button">+ {t("week.newSession")}</span>
+  </div>
+  <div class="blocks">
+    <div class="block" style="--course: #3987e5">
+      <span class="name"><span class="ellipsis">Databanken</span> <StatusIcon status="done" size={14} /></span>
+      <span class="sub">HOC 08:30</span>
+    </div>
+    <div class="block" style="--course: #d55181">
+      <span class="name">BS <StatusIcon status="behind" size={14} /></span>
+      <span class="sub">HOC 10:00</span>
+    </div>
+    <div class="block session">
+      <span class="name">{t("shop.previewStudy")}</span>
+      <span class="sub">{t("shop.previewLeft", { time: "1:10" })}</span>
+    </div>
+  </div>
+</div>
+
+<style>
+  .preview {
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .week {
+    font-size: var(--text-md);
+    font-weight: var(--weight-heavy);
+  }
+
+  .button {
+    padding: var(--space-1) 10px;
+    border-radius: 6px;
+    background: var(--control);
+    color: var(--control-text);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
+  }
+
+  .blocks {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .block {
+    height: 70px;
+    padding: var(--space-2);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--course) var(--course-tint), var(--bg));
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .block.session {
+    border: 1.5px solid var(--status-active);
+    background: var(--session-live-surface);
+  }
+
+  .name {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-1);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
+  }
+
+  .ellipsis {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .sub {
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+  }
+</style>

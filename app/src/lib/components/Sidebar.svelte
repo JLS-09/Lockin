@@ -44,6 +44,14 @@
     return error?.startsWith("sync.") ? t(error as Key) : (cloudText ?? "");
   });
 
+  // "Best: 11 days. A day counts from 30 minutes of studying."
+  const streakTitle = $derived.by(() => {
+    const streak = live.points?.streak;
+    if (!streak) return "";
+    const rule = t("points.streakRule", { minutes: streak.minutesNeeded });
+    return streak.best > 0 ? `${tn("points.best", streak.best)}. ${rule}` : rule;
+  });
+
   const runningCourse = $derived(
     running?.session.courseId ? courses.get(running.session.courseId) : undefined,
   );
@@ -127,14 +135,14 @@
         <div class="points">
           <span class="balance">{t("points.balance", { points: formatNumber(live.points.balance) })}</span>
           {#if streak.days > 0}
-            <span class="streak" title={tn("points.best", streak.best)}>
+            <span class="streak" title={streakTitle}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.5 2 1.5 3 3 3-1-3 0-6 0-8.5z" />
               </svg>
               {tn("points.streak", streak.days)}
             </span>
           {:else}
-            <span class="streak none" title={streak.best > 0 ? tn("points.best", streak.best) : undefined}>{t("points.noStreak")}</span>
+            <span class="streak none" title={streakTitle}>{t("points.noStreak")}</span>
           {/if}
         </div>
       {/if}

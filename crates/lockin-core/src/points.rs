@@ -24,6 +24,8 @@ use crate::{new_id, now_text};
 pub const REASON_EMERGENCY: &str = "emergency";
 /// The reason written for the minutes you studied.
 pub const REASON_STUDY: &str = "study";
+/// The reason written for something bought in the shop.
+pub const REASON_SHOP: &str = "shop";
 /// Studying this long earns one point.
 pub const SECONDS_PER_POINT: i64 = 60;
 /// The daemon starts a session up to 5 seconds late. This much is forgiven, so

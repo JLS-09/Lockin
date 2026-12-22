@@ -32,4 +32,5 @@ tauri-plugin-single-instance = "2"
 glib = "0.18"
 # To notice a crashed or hanging page process, see src/recovery.rs.
 gio = "0.18"
+javascriptcore-rs = "1.1"
 webkit2gtk = { version = "2.0", features = ["v2_40"] }

@@ -54,6 +54,7 @@ pub const TABLES: &[&str] = &[
     "session_event",
     "app_closed",
     "points_ledger",
+    "owned_item",
 ];
 
 /// Columns that stay on each computer: (table, column).

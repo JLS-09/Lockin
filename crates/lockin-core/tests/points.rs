@@ -132,15 +132,27 @@ async fn two_computers_earn_a_session_once() {
     assert_eq!(per_session.get(&id), Some(&60));
 }
 
-/// A session on this day that ended with this status.
+/// A session of an hour on this day that ended with this status; a done one was
+/// studied in full.
 async fn ended(pool: &Pool, day: u32, hour: u32, status: &str) {
+    ended_after(pool, day, hour, status, 60).await;
+}
+
+/// The same, with this many minutes studied.
+async fn ended_after(pool: &Pool, day: u32, hour: u32, status: &str, minutes: i64) {
     let id = plan(pool, day, hour).await;
     sqlx::query("UPDATE study_session SET status = ? WHERE id = ?")
         .bind(status)
-        .bind(id)
+        .bind(&id)
         .execute(pool)
         .await
         .unwrap();
+    if status == "done" {
+        let end = at(day, hour + 1, 0);
+        points::add(pool, minutes, points::REASON_STUDY, Some(&id), end)
+            .await
+            .unwrap();
+    }
 }
 
 /// (days, best, day number) at noon on this day.
@@ -183,4 +195,21 @@ async fn the_emergency_button_ends_it_at_once() {
     ended(&pool, 5, 13, "done").await; // doesn't make up for it
     assert_eq!(streak_on(&pool, 5).await, (0, 1, None));
     assert_eq!(streak_on(&pool, 6).await, (0, 1, Some(1)));
+}
+
+#[tokio::test]
+async fn a_day_needs_half_an_hour() {
+    let pool = db::open_in_memory().await.unwrap();
+    ended(&pool, 4, 13, "done").await;
+    // 29 minutes don't count, but don't end the streak either.
+    ended_after(&pool, 5, 9, "done", 29).await;
+    assert_eq!(streak_on(&pool, 5).await, (1, 1, Some(2)));
+    assert_eq!(streak_on(&pool, 6).await, (1, 1, Some(2)));
+    // Two short sessions together do.
+    ended_after(&pool, 5, 11, "done", 1).await;
+    assert_eq!(streak_on(&pool, 6).await, (2, 2, Some(3)));
+    // A short one doesn't make up for a missed one.
+    ended(&pool, 6, 9, "missed").await;
+    ended_after(&pool, 6, 11, "done", 5).await;
+    assert_eq!(streak_on(&pool, 7).await, (0, 2, Some(1)));
 }

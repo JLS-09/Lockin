@@ -1,0 +1,8 @@
+[
+  { "id": "dark", "kind": "theme", "price": 0, "unlock": "start" },
+  { "id": "space", "kind": "theme", "price": 900, "unlock": null },
+  { "id": "retro", "kind": "theme", "price": 450, "unlock": null },
+  { "id": "pastel", "kind": "theme", "price": 600, "unlock": null },
+  { "id": "paper", "kind": "theme", "price": 300, "unlock": null },
+  { "id": "evergreen", "kind": "theme", "price": 0, "unlock": "greenSemester" }
+]

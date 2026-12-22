@@ -168,6 +168,14 @@ const STABLE: &[Stable] = &[
         children: &[],
         unique: None,
     },
+    Stable {
+        table: "owned_item",
+        kind: "owned",
+        key: "item_id",
+        order: "deleted, updated_at DESC",
+        children: &[],
+        unique: None,
+    },
 ];
 
 /// Give every row that should have a stable id its stable id (see the top of
