@@ -116,6 +116,12 @@ export function formatDate(date: Date, options: Intl.DateTimeFormatOptions): str
   return new Intl.DateTimeFormat(i18n.intlTag, options).format(date);
 }
 
+/** "1,240" / "1.240", and "−50" with a real minus sign. */
+export function formatNumber(value: number): string {
+  const text = new Intl.NumberFormat(i18n.intlTag).format(Math.abs(value));
+  return value < 0 ? `−${text}` : text;
+}
+
 /** "Wed 11 Nov" / "wo 11 nov.": without the comma Intl puts after the weekday in English. */
 export function formatDay(date: Date): string {
   const weekday = formatDate(date, { weekday: "short" });

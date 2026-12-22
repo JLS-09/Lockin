@@ -270,6 +270,22 @@ export interface CurrentSession {
   /** The emergency stop: keep it open this long; it costs these points. */
   emergencyWaitSeconds: number;
   emergencyPenaltyPoints: number;
+  /** What it has earned so far; paid out when the session ends. */
+  pointsSoFar: number;
+}
+
+/** Your points and your streak (`points.rs`, `streak.rs`). */
+export interface PointsStatus {
+  balance: number;
+  streak: {
+    /** Study days in a row so far. */
+    days: number;
+    /** The longest streak ever. */
+    best: number;
+    /** Which day of the streak today is, or will be after a completed session;
+     *  null when today can't count any more (the emergency button). */
+    dayNumber: number | null;
+  };
 }
 
 /** Where the emergency stop stands, from the daemon. */
@@ -478,6 +494,7 @@ export const api = {
   emergencyKeepOpen: () => invoke<EmergencyStatus>("emergency_keep_open"),
   /** "Keep studying": close the emergency stop. */
   emergencyCancel: () => invoke<void>("emergency_cancel"),
+  pointsStatus: () => invoke<PointsStatus>("points_status"),
   /** Points per session ("−50" on a stopped one); sessions without points are missing. */
   sessionPoints: (sessionIds: string[]) =>
     invoke<Record<string, number>>("session_points", { sessionIds }),

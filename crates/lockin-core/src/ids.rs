@@ -162,7 +162,8 @@ const STABLE: &[Stable] = &[
     Stable {
         table: "points_ledger",
         kind: "points",
-        key: "session_id || ':' || reason",
+        // Not the study lines: every computer writes its own (points.rs).
+        key: "CASE WHEN reason != 'study' THEN session_id || ':' || reason END",
         order: "deleted, at",
         children: &[],
         unique: None,

@@ -386,9 +386,22 @@ pub struct PointsEntry {
     pub at: String,
     /// Earned (+) or lost (−).
     pub points: i64,
-    /// Why, e.g. "emergency".
+    /// Why, e.g. "study" or "emergency".
     pub reason: String,
     pub session_id: Option<String>,
+}
+
+/// Your streak (`streak.rs`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Streak {
+    /// Study days in a row so far.
+    pub days: i64,
+    /// The longest streak ever.
+    pub best: i64,
+    /// Which day of the streak today is, or will be after a completed session.
+    /// None when today can't count any more (the emergency button).
+    pub day_number: Option<i64>,
 }
 
 /// Where the emergency stop stands, as the daemon answers it (`emergency.rs`).

@@ -11,7 +11,9 @@ use chrono::{Datelike, Duration, Local, NaiveDate, NaiveTime, TimeZone, Utc};
 use lockin_core::account::{self, Cloud};
 use lockin_core::ipc::{self, Request};
 use lockin_core::model::{FeedEvent, FeedSync, SessionDetails, StudySession};
-use lockin_core::{block, db, deadline, import, paths, points, session, sync, timeedit, urgent};
+use lockin_core::{
+    block, db, deadline, import, paths, points, session, streak, sync, timeedit, urgent,
+};
 
 const USAGE: &str = "usage: lockin-daemon <command>
 
@@ -60,7 +62,7 @@ const USAGE: &str = "usage: lockin-daemon <command>
   resume                   end the break
   emergency-stop           end the running session through the daemon: keep it
                            running for 2 minutes (Ctrl+C keeps studying); -50 points
-  points                   your points and the latest changes to them
+  points                   your points, your streak and the latest changes
   test-notification        ask the daemon to show a test notification
 
   account                  who is logged in on this computer
@@ -814,6 +816,8 @@ async fn emergency_stop() -> Result<()> {
 /// Your points and the last changes to them.
 async fn show_points(pool: &db::Pool) -> Result<()> {
     println!("{} points", points::balance(pool).await?);
+    let streak = streak::streak(pool, Utc::now()).await?;
+    println!("streak: {} days, best: {}", streak.days, streak.best);
     for line in points::recent(pool, 10).await? {
         let at = chrono::DateTime::parse_from_rfc3339(&line.at)?;
         println!(

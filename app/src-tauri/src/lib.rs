@@ -17,10 +17,10 @@ use lockin_core::ipc::{self, DaemonStatus, Request};
 use lockin_core::model::{
     Activity, ActivityTemplate, AppCloses, BlockProfile, ClassBlock, Course, CourseKind, Deadline,
     EmergencyStatus, FeedInfo, FeedSync, FilterRule, HistoryImport, PlanResult, SessionDetails,
-    SessionEvent, SessionState, StudySession, UrgentItem, WeekClasses, WeekProgress,
+    SessionEvent, SessionState, Streak, StudySession, UrgentItem, WeekClasses, WeekProgress,
 };
 use lockin_core::sync::{self, SyncReport, SyncStatus};
-use lockin_core::{activity, block, db, deadline, import, paths, points, session, urgent};
+use lockin_core::{activity, block, db, deadline, import, paths, points, session, streak, urgent};
 use serde::Serialize;
 use tauri::{Emitter, Manager, State};
 
@@ -368,9 +368,11 @@ struct CurrentSession {
     credit_minutes: i64,
     credit_every_minutes: i64,
     break_minutes: i64,
-    /// The emergency button: hold this long, costs these points (step 6 charges them).
+    /// The emergency button: hold this long, costs these points.
     emergency_wait_seconds: i64,
     emergency_penalty_points: i64,
+    /// "+79 pts so far": paid out when the session ends.
+    points_so_far: i64,
 }
 
 /// The running session, or null.
@@ -381,6 +383,7 @@ async fn current_session(pool: State<'_, db::Pool>) -> CommandResult<Option<Curr
     };
     let events = session::events(&pool, &running.id).await.map_err(message)?;
     let state = session::state(&running, &events, Utc::now()).map_err(message)?;
+    let points_so_far = points::earned(&pool, &running.id).await.map_err(message)?;
     Ok(Some(CurrentSession {
         session: running,
         state,
@@ -390,6 +393,7 @@ async fn current_session(pool: State<'_, db::Pool>) -> CommandResult<Option<Curr
         break_minutes: session::BREAK_MINUTES,
         emergency_wait_seconds: session::EMERGENCY_WAIT_SECONDS,
         emergency_penalty_points: session::EMERGENCY_PENALTY_POINTS,
+        points_so_far,
     }))
 }
 
@@ -709,6 +713,22 @@ async fn emergency_cancel() -> CommandResult<()> {
         .map_err(message)
 }
 
+/// Your points and your streak, for the sidebar and the Session page.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PointsStatus {
+    balance: i64,
+    streak: Streak,
+}
+
+#[tauri::command]
+async fn points_status(pool: State<'_, db::Pool>) -> CommandResult<PointsStatus> {
+    Ok(PointsStatus {
+        balance: points::balance(&pool).await.map_err(message)?,
+        streak: streak::streak(&pool, Utc::now()).await.map_err(message)?,
+    })
+}
+
 /// The points each of these sessions cost or earned ("−50 points" on a
 /// stopped one); sessions without points are left out.
 #[tauri::command]
@@ -935,6 +955,7 @@ pub fn run() {
             resume_session,
             emergency_keep_open,
             emergency_cancel,
+            points_status,
             session_points,
             last_profile,
             block_profiles,

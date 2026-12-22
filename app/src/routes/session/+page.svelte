@@ -6,8 +6,8 @@
   // stop's wait (`live.openEmergency`); this page shows it and asks the daemon
   // for a break, a resume or the stop. Leaving the page closes the stop.
   // "Blocked right now" lists the profile's apps and websites, and how often the
-  // daemon closed an app ("Blocking paused" during a break). Points, streak and
-  // the Lockling follow in phase 6.
+  // daemon closed an app ("Blocking paused" during a break). The chips under the
+  // timer show the points earned so far and the streak; the pet follows later in phase 6.
   //
   // Without a running session (not in the mockups, built from the same cards):
   // the next session, the coming two weeks and the last seven days.
@@ -17,7 +17,7 @@
   import { api, type AppCloses, type BlockProfile, type SessionEvent, type StudySession } from "$lib/api";
   import SessionDialog from "$lib/components/SessionDialog.svelte";
   import StatusIcon from "$lib/components/StatusIcon.svelte";
-  import { formatAgo, formatDay, formatTime, t, tn } from "$lib/i18n/index.svelte";
+  import { formatAgo, formatDay, formatNumber, formatTime, t, tn } from "$lib/i18n/index.svelte";
   import { profileCount, sessionAbout, sessionName, sessionTimes } from "$lib/session/labels";
   import { clockText, hoursText, live } from "$lib/session/live.svelte";
   import { isEditable, saveSession, type SessionFields } from "$lib/session/sessions";
@@ -45,7 +45,7 @@
 
   /** At most this many app chips; the rest is "+3 more". */
   const MAX_CHIPS = 6;
-  /** Points per session in the last 7 days ("−50 points" on a stopped one). */
+  /** Points per session in the last 7 days ("+145 pts", "−50 pts" on a stopped one). */
   let sessionPoints = $state<Record<string, number>>({});
 
   const running = $derived(live.current);
@@ -157,7 +157,7 @@
     const label = t(statusLabels[item.status]);
     const points = sessionPoints[item.id];
     if (points === undefined) return label;
-    const signed = points < 0 ? `−${-points}` : `+${points}`;
+    const signed = points < 0 ? formatNumber(points) : `+${formatNumber(points)}`;
     return `${label} · ${t("session.pointsChange", { points: signed })}`;
   }
 
@@ -421,6 +421,10 @@
           </div>
           <div class="chips">
             <span class="chip">{t("session.elapsed", { time: hoursText(elapsedSeconds) })}</span>
+            <span class="chip">{t("session.pointsSoFar", { points: formatNumber(running.pointsSoFar) })}</span>
+            {#if live.points?.streak.dayNumber}
+              <span class="chip">{t("session.streakDay", { day: live.points.streak.dayNumber })}</span>
+            {/if}
           </div>
         {/if}
       </section>

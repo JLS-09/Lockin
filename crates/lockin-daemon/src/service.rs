@@ -293,12 +293,13 @@ async fn answer(
             let opening = stop.status(now).is_none();
             return match stop.keep_open(pool, now).await {
                 Ok(status) => {
-                    if status.stopped {
+                    // (Already said when `check_emergency` stopped it a moment ago.)
+                    if status.stopped && !opening {
                         say(&format!(
                             "study session: stopped with the emergency button, -{} points",
                             status.penalty_points
                         ));
-                    } else if opening {
+                    } else if opening && !status.stopped {
                         say("study session: emergency stop opened (2 minutes to go)");
                     }
                     Response {

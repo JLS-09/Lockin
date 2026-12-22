@@ -8,6 +8,7 @@
 // The daemon is asked whether it's running every 15 seconds, and the cloud
 // sync's status (read from the database) comes along. When a sync brought rows
 // from another computer, `cloudChanges` goes up: pages that show data reload.
+// Your points and streak are read then too, and when a session starts or ends.
 //
 // The emergency stop is held open in the daemon: while it's open, the app
 // checks in every 2 seconds (`emergencyKeepOpen`); after 2 minutes the daemon
@@ -19,6 +20,7 @@ import {
   type CurrentSession,
   type DaemonStatus,
   type EmergencyStatus,
+  type PointsStatus,
   type SyncReport,
   type SyncStatus,
 } from "$lib/api";
@@ -32,6 +34,8 @@ const KEEP_OPEN_MS = 2000;
 class LiveSession {
   /** The running session, or null. */
   current = $state<CurrentSession | null>(null);
+  /** Your points and streak; null until they're read. */
+  points = $state<PointsStatus | null>(null);
   /** The daemon's status; null when it isn't running. */
   daemon = $state<DaemonStatus | null>(null);
   /** False until the first answer about the daemon came in. */
@@ -53,6 +57,9 @@ class LiveSession {
   /** True while "Sync now" waits for the daemon. */
   syncing = $state(false);
   #lastReceivedAt: string | null | undefined = undefined;
+  /** The running session when the points were last read. Not $state: `follow`
+   *  runs in an $effect, which would start over every time this is read. */
+  #pointsFor: string | undefined;
 
   /** True from pressing "Emergency stop" until it's closed or done. */
   #holding = false;
@@ -92,6 +99,20 @@ class LiveSession {
     } catch (e) {
       this.error = String(e);
     }
+    // A session ended (or started): its points are in, show them at once.
+    const id = this.current?.session.id;
+    if (id === this.#pointsFor) return;
+    this.#pointsFor = id;
+    await this.refreshPoints();
+  }
+
+  /** Read the points and the streak again; the old ones stay when it fails. */
+  async refreshPoints() {
+    try {
+      this.points = await api.pointsStatus();
+    } catch (e) {
+      this.error = String(e);
+    }
   }
 
   async refreshDaemon() {
@@ -102,6 +123,8 @@ class LiveSession {
     }
     this.daemonChecked = true;
     await this.refreshCloud();
+    // Also after a sync from another computer, and when a new day begins.
+    await this.refreshPoints();
   }
 
   /** Read the sync's status again (also right after logging in or out). */

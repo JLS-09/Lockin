@@ -617,7 +617,11 @@ pub async fn start(
     if !change_status(pool, session_id, "planned", "running").await? {
         bail!("this study session isn't waiting to start");
     }
-    log(pool, session_id, "start", now, detail).await
+    log(pool, session_id, "start", now, detail).await?;
+    // From here on the daemon watches it, for the points.
+    let session = get(pool, session_id).await?;
+    let state = state_now(pool, &session, now).await?;
+    points::watch(pool, &session, &state, now).await
 }
 
 /// Start a break in the running session. It ends by itself after
@@ -649,16 +653,23 @@ pub async fn resume(
     log(pool, session_id, "resume", now, detail).await
 }
 
-/// End a running session at its planned end (`at`): status "done".
+/// End a running session at its planned end (`at`): status "done", and the
+/// points for the minutes the daemon watched.
 pub async fn finish(pool: &SqlitePool, session_id: &str, at: DateTime<Utc>) -> Result<()> {
     if !change_status(pool, session_id, "running", "done").await? {
         bail!("this study session isn't running");
     }
-    log(pool, session_id, "end", at, None).await
+    log(pool, session_id, "end", at, None).await?;
+    let earned = points::earned(pool, session_id).await?;
+    if earned > 0 {
+        points::add(pool, earned, points::REASON_STUDY, Some(session_id), at).await?;
+    }
+    Ok(())
 }
 
 /// End a running session early with the emergency button: status "stopped",
-/// and `EMERGENCY_PENALTY_POINTS` off your points.
+/// and `EMERGENCY_PENALTY_POINTS` off your points. What you studied until then
+/// earns nothing.
 /// The two-minute wait comes before this, in the daemon (`emergency.rs`).
 pub async fn emergency_stop(pool: &SqlitePool, session_id: &str, now: DateTime<Utc>) -> Result<()> {
     // Only from "running": the penalty can never be taken twice.
@@ -676,7 +687,8 @@ pub async fn emergency_stop(pool: &SqlitePool, session_id: &str, now: DateTime<U
     .await
 }
 
-/// What the daemon does every few seconds:
+/// What the daemon does every few seconds (it also counts the study time that
+/// earns points, `points::watch`):
 /// 1. A running session past its end is finished (at its planned end).
 /// 2. A break whose time ran out gets its "resume", so blocking comes back on.
 /// 3. A planned session whose start has come is started. If the daemon wasn't
@@ -693,14 +705,16 @@ pub async fn tick(pool: &SqlitePool, now: DateTime<Utc>) -> Result<TickResult> {
     let running: Vec<StudySession> = sqlx::query_as(&sql).fetch_all(pool).await?;
     for session in running {
         let end = parse_time(&session.end_at)?;
+        let events = events(pool, &session.id).await?;
+        let current = state(&session, &events, now)?;
+        points::watch(pool, &session, &current, now).await?;
         if end <= now {
             finish(pool, &session.id, end).await?;
             result.ended.push(session.id);
             continue;
         }
-        let events = events(pool, &session.id).await?;
         let on_break_in_log = events.last().is_some_and(|event| event.kind == "break");
-        if on_break_in_log && state(&session, &events, now)?.phase == "working" {
+        if on_break_in_log && current.phase == "working" {
             // Log the resume at the moment the break really ended.
             let ended_at = break_end(&session, &events, now)?.unwrap_or(now);
             log(pool, &session.id, "resume", ended_at, Some("auto")).await?;

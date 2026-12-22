@@ -2,8 +2,8 @@
   // Left column from the mockup: logo and navigation, each item with its key.
   // Pressing the key (outside a text field) opens that page.
   // At the bottom: the running study session (pulsing, as in the mockup) and
-  // whether the daemon runs, plus the cloud sync while logged in (it opens
-  // Settings → Account). Points and the streak join that card in phase 6.
+  // your points and streak with whether the daemon runs, plus the cloud sync
+  // while logged in (it opens Settings → Account).
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { api, type Course } from "$lib/api";
@@ -12,7 +12,7 @@
   // The full logo, with "Lockin" already drawn as outlines (no font needed).
   // It uses currentColor, so its colour comes from the CSS `color` below.
   import logo from "$lib/assets/lockin-logo.svg?raw";
-  import { formatAgo, t, type Key } from "$lib/i18n/index.svelte";
+  import { formatAgo, formatNumber, t, tn, type Key } from "$lib/i18n/index.svelte";
 
   // Course names and colors for the live card.
   let courses = $state(new Map<string, Course>());
@@ -122,6 +122,22 @@
 
   {#if live.daemonChecked}
     <div class="status-card">
+      {#if live.points}
+        {@const streak = live.points.streak}
+        <div class="points">
+          <span class="balance">{t("points.balance", { points: formatNumber(live.points.balance) })}</span>
+          {#if streak.days > 0}
+            <span class="streak" title={tn("points.best", streak.best)}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.5 2 1.5 3 3 3-1-3 0-6 0-8.5z" />
+              </svg>
+              {tn("points.streak", streak.days)}
+            </span>
+          {:else}
+            <span class="streak none" title={streak.best > 0 ? tn("points.best", streak.best) : undefined}>{t("points.noStreak")}</span>
+          {/if}
+        </div>
+      {/if}
       {#if live.daemon}
         <span class="daemon"><span class="state-dot up" aria-hidden="true"></span>{daemonText}</span>
       {:else}
@@ -343,6 +359,33 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+  }
+
+  .points {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    padding-bottom: 2px;
+  }
+
+  .balance {
+    font-size: var(--text-md);
+    font-weight: var(--weight-bold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .streak {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--text-sm);
+    color: var(--status-partial);
+  }
+
+  .streak.none {
+    color: var(--text-muted);
   }
 
   .cloud {

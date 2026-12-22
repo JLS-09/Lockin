@@ -621,6 +621,11 @@ async fn the_daemon_stops_it_without_a_last_check_in() {
         stop.check(&pool, opened + seconds(121)).await.unwrap(),
         Checked::Stopped(item.id.clone())
     );
+    // The app's next check-in still hears that it stopped, once.
+    let late = stop.keep_open(&pool, opened + seconds(122)).await.unwrap();
+    assert!(late.stopped);
+    assert!(stop.keep_open(&pool, opened + seconds(124)).await.is_err());
+    assert_eq!(points::balance(&pool).await.unwrap(), -50);
     assert_eq!(
         session::get(&pool, &item.id).await.unwrap().status,
         "stopped"

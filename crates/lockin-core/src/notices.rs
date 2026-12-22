@@ -14,7 +14,7 @@ use sqlx::sqlite::SqlitePool;
 use crate::i18n::Texts;
 use crate::model::{SessionEvent, StudySession};
 use crate::session::{self, BREAK_MINUTES, EMERGENCY_PENALTY_POINTS};
-use crate::{block, db, deadline, settings};
+use crate::{block, db, deadline, points, settings};
 
 /// "Study session in 5 min": this long before a session starts.
 pub const SOON_MINUTES: i64 = 5;
@@ -213,10 +213,13 @@ async fn session_notices(
                 )
             } else {
                 let worked = session::state(&item, &events, now)?.worked_seconds;
-                (
-                    texts.t("notify.sessionDone", &[]),
-                    texts.t("notify.studied", &[("duration", &texts.duration(worked))]),
-                )
+                let mut line = texts.t("notify.studied", &[("duration", &texts.duration(worked))]);
+                let totals = points::for_sessions(pool, std::slice::from_ref(&item.id)).await?;
+                if let Some(earned) = totals.get(&item.id) {
+                    line += " · ";
+                    line += &texts.t("notify.earned", &[("points", &earned.to_string())]);
+                }
+                (texts.t("notify.sessionDone", &[]), line)
             };
             found.push(Notice {
                 key: format!("session-end:{}", item.id),

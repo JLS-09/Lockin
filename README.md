@@ -45,7 +45,11 @@ study sessions that block distracting apps and websites.
   also when the app is closed, and syncs the feeds every hour. The Session page shows the
   running session with its timer, break credit (5 min per 30 min studied, B takes a
   break), its log and an emergency stop: keep it open for two minutes and the daemon
-  ends the session, for 50 penalty points (closing it or leaving the page cancels it)
+  ends the session, for 50 penalty points and without points for that session (closing it or leaving the page cancels it)
+- **Points and a streak:** 1 point per minute studied, paid out when the session ends
+  (breaks and time the computer slept earn nothing). The streak counts the days with a
+  completed session: free days don't break it, a day of only missed sessions or an
+  emergency stop does
 - **Blocking apps and websites:** your own block profiles (Settings → Block profiles,
   e.g. "Strict" and "Light"), with apps picked from your menu (Flatpaks too) or added by
   program name, and websites. While you study, the daemon closes the apps and blocks the
@@ -70,7 +74,7 @@ study sessions that block distracting apps and websites.
 
 **Planned**
 
-- **Points, streaks, statistics** and a cosmetic shop with themes and pets (phase 6)
+- **Statistics** and a cosmetic shop with themes and pets (phase 6)
 
 ## How it works
 
@@ -226,7 +230,7 @@ cargo run -p lockin-daemon -- plan-weekly "2026-11-18 13:00" 15:30 "Exercises"  
 cargo run -p lockin-daemon -- sessions                    # last week's and the coming study sessions
 cargo run -p lockin-daemon -- session-status              # the running session: study time, break credit
 cargo run -p lockin-daemon -- emergency-stop              # through the daemon: keep it running 2 min (Ctrl+C cancels)
-cargo run -p lockin-daemon -- points                      # your points and the latest changes
+cargo run -p lockin-daemon -- points                      # your points, streak and the latest changes
 cargo run -p lockin-daemon -- test-notification           # ask the daemon to show a test notification
 cargo run -p lockin-daemon -- add-profile Strict          # a block profile
 cargo run -p lockin-daemon -- block Strict discord        # add an app (see installed-apps) or a program name

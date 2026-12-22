@@ -70,6 +70,9 @@ pub enum Checked {
 #[derive(Debug, Default)]
 pub struct EmergencyStop {
     hold: Option<Hold>,
+    /// The stop that ended a session in `check`, so the app's check-in right
+    /// after it still hears "stopped" instead of "no study session is running".
+    just_stopped: Option<Hold>,
 }
 
 impl EmergencyStop {
@@ -83,6 +86,11 @@ impl EmergencyStop {
     ) -> Result<EmergencyStatus> {
         let Some(running) = session::running(pool).await? else {
             self.hold = None;
+            if let Some(hold) = self.just_stopped.take()
+                && !hold.lapsed(now)
+            {
+                return Ok(hold.status(true));
+            }
             bail!("no study session is running");
         };
         // A new stop when none is open, the last one lapsed, or it was for
@@ -147,6 +155,7 @@ impl EmergencyStop {
         if now >= hold.stops_at() {
             self.hold = None;
             session::emergency_stop(pool, &hold.session_id, now).await?;
+            self.just_stopped = Some(hold.clone());
             return Ok(Checked::Stopped(hold.session_id));
         }
         Ok(Checked::Nothing)
