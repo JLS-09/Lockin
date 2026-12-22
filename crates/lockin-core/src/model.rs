@@ -411,11 +411,12 @@ pub struct Streak {
 #[serde(rename_all = "camelCase")]
 pub struct CatalogItem {
     pub id: String,
-    /// "theme"; pets, accessories and so on follow.
+    /// "theme", "pet", "coat" (the cat's) or "accessory".
     pub kind: String,
     /// In points; 0 when it isn't for sale.
     pub price: i64,
-    /// How you get it without paying: "start" or "greenSemester". None = for sale.
+    /// How you get it without paying: "start", "greenSemester" or
+    /// "streak30". None = for sale.
     pub unlock: Option<String>,
 }
 

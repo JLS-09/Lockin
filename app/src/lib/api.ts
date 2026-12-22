@@ -277,12 +277,12 @@ export interface CurrentSession {
 /** An item of the shop (`shop.rs`, `shop.json`). Its texts are `shop.item.<id>.name` / `.desc`. */
 export interface ShopItem {
   id: string;
-  /** "theme"; pets, accessories and so on follow. */
-  kind: "theme";
+  /** "coat" is the cat's; it's chosen with the cat, not in a tab of its own. */
+  kind: "theme" | "pet" | "coat" | "accessory";
   /** In points; 0 when it isn't for sale. */
   price: number;
   /** How you get it without paying; null = for sale. */
-  unlock: "start" | "greenSemester" | null;
+  unlock: "start" | "greenSemester" | "streak30" | null;
   owned: boolean;
   /** In use now; one per kind. */
   active: boolean;

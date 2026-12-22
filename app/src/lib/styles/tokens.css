@@ -68,6 +68,10 @@
   /* The arrow on a dropdown, in a grey that shows on light and dark. */
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a92a0' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
 
+  /* The pet's heart, in the same pixel-art colors as the pets. */
+  --pet-heart: #ef6f7f;
+  --pet-heart-shine: #ffd3d8;
+
   /* How much of a course color tints a class block's background (mixed into --bg). */
   --course-tint: 18%;
 

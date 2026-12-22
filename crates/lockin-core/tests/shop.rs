@@ -1,4 +1,4 @@
-//! Tests for the shop: buying, using, and unlocking the Evergreen theme.
+//! Tests for the shop: buying, using, and what you unlock.
 
 use chrono::{DateTime, Duration, NaiveDate, NaiveTime, Utc};
 use lockin_core::db::{self, Pool};
@@ -38,6 +38,14 @@ fn every_item_makes_sense() {
     for item in &catalog {
         // Either for sale, or got in another way.
         assert_eq!(item.price > 0, item.unlock.is_none(), "{}", item.id);
+        // Every kind has something in use from the start.
+        assert!(
+            catalog
+                .iter()
+                .any(|x| x.kind == item.kind && x.unlock.as_deref() == Some("start")),
+            "nothing to start with for {}",
+            item.kind
+        );
         for language in [Language::En, Language::Nl] {
             for what in ["name", "desc"] {
                 let key = format!("shop.item.{}.{what}", item.id);
@@ -100,6 +108,71 @@ async fn one_theme_is_in_use() {
     shop::use_item(&pool, "dark").await.unwrap();
     assert!(item(&pool, "dark").await.active);
     assert!(!item(&pool, "retro").await.active);
+}
+
+#[tokio::test]
+async fn each_kind_has_its_own_choice() {
+    let pool = with_points(2000).await;
+    shop::buy(&pool, "paper", now()).await.unwrap();
+    shop::buy(&pool, "otter", now()).await.unwrap();
+    shop::buy(&pool, "beanie", now()).await.unwrap();
+    for id in ["paper", "otter", "beanie"] {
+        shop::use_item(&pool, id).await.unwrap();
+    }
+    for id in ["paper", "otter", "beanie", "coat-orange"] {
+        assert!(item(&pool, id).await.active, "{id}");
+    }
+    assert!(!item(&pool, "cat").await.active);
+}
+
+#[tokio::test]
+async fn free_things_can_be_chosen_too() {
+    let pool = with_points(0).await;
+    // A black cat, a hat off, and no pet at all.
+    shop::use_item(&pool, "coat-black").await.unwrap();
+    assert!(item(&pool, "coat-black").await.active);
+    assert!(!item(&pool, "coat-orange").await.active);
+    shop::use_item(&pool, "no-pet").await.unwrap();
+    assert!(item(&pool, "no-pet").await.active);
+    assert!(!item(&pool, "cat").await.active);
+    // And back to what you started with.
+    shop::use_item(&pool, "cat").await.unwrap();
+    shop::use_item(&pool, "coat-orange").await.unwrap();
+    assert!(item(&pool, "cat").await.active);
+    assert!(item(&pool, "coat-orange").await.active);
+    assert_eq!(points::balance(&pool).await.unwrap(), 0);
+}
+
+/// Completed sessions of an hour on this many days in a row, from 1 Oct 2099.
+async fn study_days(pool: &Pool, days: i64) {
+    for day in 0..days {
+        let start = noon(2099, 10, 1) + Duration::days(day);
+        let end = start + Duration::hours(1);
+        let id = session::plan(
+            pool,
+            &Default::default(),
+            start,
+            end,
+            start - Duration::hours(1),
+        )
+        .await
+        .unwrap();
+        session::start(pool, &id, start, None).await.unwrap();
+        session::finish(pool, &id, end).await.unwrap();
+        points::add(pool, 60, points::REASON_STUDY, Some(&id), end)
+            .await
+            .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_streak_of_thirty_days_unlocks_the_owl() {
+    let pool = db::open_in_memory().await.unwrap();
+    study_days(&pool, 29).await;
+    assert!(!item(&pool, "owl").await.owned);
+    let pool = db::open_in_memory().await.unwrap();
+    study_days(&pool, 30).await;
+    assert!(item(&pool, "owl").await.owned);
 }
 
 #[tokio::test]

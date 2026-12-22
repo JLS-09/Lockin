@@ -934,12 +934,12 @@ pub fn run() {
             let file = paths::database_file()?;
             let pool = tauri::async_runtime::block_on(db::open(&file))?;
             app.manage(pool);
-            // Load the page again when its process crashes or hangs.
+            // One thread for the page and its scrolling, and a new page after a crash.
             #[cfg(target_os = "linux")]
             if let Some(window) = app.get_webview_window("main") {
                 window.with_webview(|webview| {
                     scrolling::on_the_page_itself(&webview.inner());
-                    recovery::watch(&webview.inner());
+                    recovery::reload_after_a_crash(&webview.inner());
                 })?;
             }
             Ok(())

@@ -16,6 +16,7 @@ import {
   type FeedInfo,
   type UrgentItem,
 } from "$lib/api";
+import { look } from "$lib/shop/look.svelte";
 import { addDays, isoDate } from "$lib/i18n/index.svelte";
 
 /** "activity:<id>" or "deadline:<id>": an activity and a deadline can't share an id then. */
@@ -89,6 +90,7 @@ export class UrgentData {
     const show = (value: boolean) => (value ? this.checked.add(key) : this.checked.delete(key));
     show(done);
     this.#setDeadlineDone(item, done);
+    if (done) look.cheer();
     try {
       if (item.kind === "activity") await api.setActivityDone(item.id, done);
       else await api.setDeadlineDone(item.id, done);

@@ -7,7 +7,8 @@
   // for a break, a resume or the stop. Leaving the page closes the stop.
   // "Blocked right now" lists the profile's apps and websites, and how often the
   // daemon closed an app ("Blocking paused" during a break). The chips under the
-  // timer show the points earned so far and the streak; the pet follows later in phase 6.
+  // timer show the points earned so far and the streak. The pet stays calm here while
+  // you study (+layout.svelte).
   //
   // Without a running session (not in the mockups, built from the same cards):
   // the next session, the coming two weeks and the last seven days.

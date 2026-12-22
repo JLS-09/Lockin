@@ -1,16 +1,42 @@
 <script lang="ts">
   // The Shop, following its mockup: your points, the items of a category, and
   // "Trying on" with a live preview and the button to buy or use the item.
-  // Only themes so far; a category gets its tab once shop.json has items for it.
+  // You try things on yourself: a theme with your pet, a pet with your accessory.
+  // The cat's coats aren't items of their own here, they're under its preview.
   // Rust decides what you own and can pay (shop.rs), this page shows it.
   import { untrack } from "svelte";
   import { api, type ShopItem, type ShopStatus } from "$lib/api";
+  import PetLoop from "$lib/components/PetLoop.svelte";
   import ThemePreview from "$lib/components/ThemePreview.svelte";
   import { formatNumber, t, type Key } from "$lib/i18n/index.svelte";
   import { live } from "$lib/session/live.svelte";
-  import { theme } from "$lib/shop/theme.svelte";
+  import { COATS, sheetOf, type Anim } from "$lib/pets/pets";
+  import { look } from "$lib/shop/look.svelte";
 
-  const categories = [{ kind: "theme", label: "shop.themes" }] as const;
+  const categories = [
+    { kind: "theme", label: "shop.themes", note: "shop.themesNote", use: "shop.use", using: "shop.using" },
+    { kind: "pet", label: "shop.pets", note: "shop.petsNote", use: "shop.usePet", using: "shop.usingPet" },
+    { kind: "accessory", label: "shop.accessories", note: "shop.accessoriesNote", use: "shop.useAccessory", using: "shop.usingAccessory" },
+  ] as const;
+
+  /** What each pet does on its card, until you pick it: then it runs. */
+  const petAnims: Record<string, Anim> = {
+    cat: "sit",
+    corgi: "happy",
+    hedgehog: "walk",
+    penguin: "walk",
+    raccoon: "sit",
+    fox: "sleep",
+    redpanda: "sit",
+  };
+  /** Who wears each accessory on its card. */
+  const models: Record<string, { pet: string; anim: Anim }> = {
+    beanie: { pet: "cat", anim: "sit" },
+    scarf: { pet: "fox", anim: "idle" },
+    party: { pet: "corgi", anim: "happy" },
+    crown: { pet: "capybara", anim: "idle" },
+    helmet: { pet: "redpanda", anim: "walk" },
+  };
 
   let shop = $state<ShopStatus | null>(null);
   let kind = $state<ShopItem["kind"]>("theme");
@@ -24,6 +50,9 @@
   const selected = $derived(
     items.find((x) => x.id === selectedId) ?? items.find((x) => x.active) ?? items[0],
   );
+  const category = $derived(categories.find((x) => x.kind === kind) ?? categories[0]);
+  /** "No pet" and "No accessory": those can't walk around or be worn. */
+  const nothing = $derived(selected?.id.startsWith("no-") ?? false);
   const balance = $derived(shop?.balance ?? 0);
 
   const nameOf = (item: ShopItem) => t(`shop.item.${item.id}.name` as Key);
@@ -73,20 +102,25 @@
     }
   }
 
+  function useCoat(id: string) {
+    const coat = shop?.items.find((x) => x.id === id);
+    if (coat) use(coat);
+  }
+
   async function use(item: ShopItem) {
     const before = shop?.items.find((x) => x.kind === item.kind && x.active)?.id;
     busy = true;
     error = null;
     notice = null;
     // Feedback first: the new look shows at once, and goes back if saving fails.
-    theme.apply(item.id);
+    look.apply(item.kind, item.id);
     try {
       await api.useItem(item.id);
     } catch (e) {
-      if (before) theme.apply(before);
+      if (before) look.apply(item.kind, before);
       error = String(e);
     }
-    selectedId = item.id;
+    if (item.kind === kind) selectedId = item.id;
     await load();
     busy = false;
   }
@@ -106,9 +140,9 @@
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   <div class="tabs" role="tablist" aria-label={t("shop.categories")}>
-    {#each categories as category (category.kind)}
-      <button class="tab" role="tab" aria-selected={kind === category.kind} onclick={() => (kind = category.kind)}>
-        {t(category.label)}
+    {#each categories as item (item.kind)}
+      <button class="tab" role="tab" aria-selected={kind === item.kind} onclick={() => (kind = item.kind)}>
+        {t(item.label)}
       </button>
     {/each}
   </div>
@@ -118,12 +152,24 @@
       <section class="items" aria-label={t("shop.items")}>
         {#each items as item (item.id)}
           <button class="item" class:on={item === selected} aria-pressed={item === selected} onclick={() => pick(item)}>
-            <!-- The theme's own colors: its background, card, accent and text. -->
-            <span class="swatch" data-theme={item.id} aria-hidden="true">
-              <span class="card-color"></span>
-              <span class="accent-color"></span>
-              <span class="text-color"></span>
-            </span>
+            {#if item.kind === "theme"}
+              <!-- The theme's own colors: its background, card, accent and text. -->
+              <span class="swatch" data-theme={item.id} aria-hidden="true">
+                <span class="card-color"></span>
+                <span class="accent-color"></span>
+                <span class="text-color"></span>
+              </span>
+            {:else}
+              {@const sheet = sheetOf(item.kind === "pet" ? item.id : models[item.id]?.pet, look.coat)}
+              {@const still = item.kind === "pet" ? petAnims[item.id] : models[item.id]?.anim}
+              <span class="swatch portrait" aria-hidden="true">
+                {#if sheet}
+                  <PetLoop {sheet} accessory={item.kind === "accessory" ? item.id : undefined} anim={item === selected ? "run" : (still ?? "idle")} />
+                {:else}
+                  <svg class="nothing" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M5.6 5.6l12.8 12.8" /></svg>
+                {/if}
+              </span>
+            {/if}
             <span class="item-head">
               <span class="name">{nameOf(item)}</span>
               <span class="price" class:owned={item.owned} class:locked={!item.owned && item.unlock}>{priceLabel(item)}</span>
@@ -138,12 +184,26 @@
           <h2 id="try-heading">{t("shop.tryingOn", { name: nameOf(selected) })}</h2>
           <span class="small">{t("shop.preview")}</span>
         </div>
-        <ThemePreview theme={selected.id} />
-        <p class="note">{t("shop.themesNote")}</p>
+        <ThemePreview
+          theme={selected.kind === "theme" ? selected.id : look.theme}
+          pet={selected.kind === "pet" ? sheetOf(selected.id, look.coat) : (look.pet ?? (selected.kind === "accessory" ? "cat" : null))}
+          accessory={selected.kind === "accessory" ? selected.id : look.accessory}
+        />
+        {#if selected.id === "cat"}
+          <div class="coats" role="group" aria-label={t("shop.coat")}>
+            <span class="note">{t("shop.coat")}</span>
+            {#each COATS as coat (coat.id)}
+              <button class="tab coat" aria-pressed={look.coat === coat.id} disabled={busy} onclick={() => useCoat(coat.id)}>
+                <span class="coat-color" style:background={coat.color}></span>{t(`shop.item.${coat.id}.name` as Key)}
+              </button>
+            {/each}
+          </div>
+        {/if}
+        <p class="note">{t(category.note)}</p>
         {#if selected.active}
-          <button class="btn wide" disabled>{t("shop.using")}</button>
+          <button class="btn wide" disabled>{t(nothing ? "shop.using" : category.using)}</button>
         {:else if selected.owned}
-          <button class="btn wide" disabled={busy} onclick={() => use(selected)}>{t("shop.use")}</button>
+          <button class="btn wide" disabled={busy} onclick={() => use(selected)}>{t(nothing ? "shop.useNothing" : category.use)}</button>
           {#if notice}<span class="small after" role="status">{notice}</span>{/if}
         {:else if selected.unlock}
           <button class="btn wide" disabled>
@@ -255,7 +315,9 @@
     gap: 6px;
   }
 
-  .swatch span {
+  .card-color,
+  .accent-color,
+  .text-color {
     width: 28px;
     height: 28px;
     border-radius: 6px;
@@ -272,6 +334,45 @@
 
   .text-color {
     background: var(--text);
+  }
+
+  .portrait {
+    height: 100px;
+    justify-content: center;
+  }
+
+  .nothing {
+    align-self: center;
+    color: var(--text-faint);
+  }
+
+  .coats {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .coats .note {
+    margin-right: 6px;
+  }
+
+  .coat {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px;
+  }
+
+  .coat[aria-pressed="true"] {
+    background: var(--surface-active);
+    color: var(--text);
+  }
+
+  .coat-color {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
   }
 
   .item-head {

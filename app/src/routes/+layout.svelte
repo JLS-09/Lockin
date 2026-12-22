@@ -10,22 +10,29 @@
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { goto } from "$app/navigation";
+  import { page } from "$app/state";
   import { api } from "$lib/api";
+  import Pet from "$lib/components/Pet.svelte";
   import Sidebar from "$lib/components/Sidebar.svelte";
   import { i18n } from "$lib/i18n/index.svelte";
   import { live } from "$lib/session/live.svelte";
-  import { theme } from "$lib/shop/theme.svelte";
+  import { look } from "$lib/shop/look.svelte";
 
   let { children } = $props();
 
   // Follow the running session and the daemon on every page (sidebar, week, session).
   $effect(() => live.follow());
 
-  // The theme in use: at the start, and when the cloud sync brought changes.
+  // The theme and the pet in use: at the start, and when the cloud sync brought changes.
   $effect(() => {
     void live.cloudChanges;
-    theme.load();
+    look.load();
   });
+
+  // On the Session page the pet stays put while you study, until your break.
+  const petCalm = $derived(
+    page.url.pathname === "/session" && live.current?.state.phase === "working",
+  );
 
   onMount(() => {
     // A language chosen in Settings is saved for the daemon too; that one wins.
@@ -45,8 +52,8 @@
     // The tray started the app on a page, or asks the open app for one.
     api
       .startupPage()
-      .then((page) => {
-        if (page) goto(`/${page}`);
+      .then((name) => {
+        if (name) goto(`/${name}`);
       })
       .catch(() => {});
     const stopListening = listen<string>("open-page", (event) => goto(`/${event.payload}`));
@@ -74,9 +81,16 @@
 
 <div class="app">
   <Sidebar />
-  <main>
-    {@render children()}
-  </main>
+  <div class="stage">
+    <main class:with-pet={look.pet}>
+      {@render children()}
+    </main>
+    {#if look.pet}
+      <div class="pet">
+        <Pet sheet={look.pet} accessory={look.accessory} calm={petCalm} cheers={look.cheers} />
+      </div>
+    {/if}
+  </div>
 </div>
 
 <style>
@@ -86,11 +100,32 @@
     grid-template-columns: 232px minmax(0, 1fr);
   }
 
-  main {
+  .stage {
+    position: relative;
     min-width: 0;
+    min-height: 0;
+  }
+
+  /* In front of the page, beside its scrollbar, but under the "Undo" toasts. */
+  .pet {
+    position: absolute;
+    left: 0;
+    right: var(--space-3);
+    bottom: 0;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  main {
+    height: 100%;
     overflow-y: auto;
     /* Containing block for .visually-hidden text, so it scrolls with the page. */
     position: relative;
     padding: var(--space-5) 28px;
+  }
+
+  /* Room under the page, so the pet never has to stand on its last lines. */
+  main.with-pet {
+    padding-bottom: 72px;
   }
 </style>

@@ -18,6 +18,7 @@ import {
   type UrgentItem,
   type Week,
 } from "$lib/api";
+import { look } from "$lib/shop/look.svelte";
 import { sessionsOfWeek } from "$lib/session/sessions";
 import type { DeadlineFields } from "$lib/urgent/data.svelte";
 import { SvelteSet } from "svelte/reactivity";
@@ -145,6 +146,7 @@ export class WeekData {
     const done = !activity.done;
     this.#change(activity.id, { done });
     try {
+      if (done) look.cheer();
       await api.setActivityDone(activity.id, done);
       this.loadUrgent();
     } catch (e) {
@@ -274,6 +276,7 @@ export class WeekData {
     };
     show(done);
     try {
+      if (done) look.cheer();
       await api.setDeadlineDone(item.id, done);
     } catch (e) {
       show(!done);

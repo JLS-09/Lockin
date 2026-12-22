@@ -2375,9 +2375,7 @@ name = "lockin-app"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "gio",
  "glib",
- "javascriptcore-rs",
  "lockin-core",
  "serde",
  "serde_json",

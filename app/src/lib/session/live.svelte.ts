@@ -24,6 +24,7 @@ import {
   type SyncReport,
   type SyncStatus,
 } from "$lib/api";
+import { look } from "$lib/shop/look.svelte";
 
 const FAST_MS = 1000;
 const SLOW_MS = 5000;
@@ -102,8 +103,12 @@ class LiveSession {
     // A session ended (or started): its points are in, show them at once.
     const id = this.current?.session.id;
     if (id === this.#pointsFor) return;
+    const ended = this.#pointsFor;
     this.#pointsFor = id;
+    const before = this.points?.balance ?? 0;
     await this.refreshPoints();
+    // A session just paid out: the pet is happy too.
+    if (ended && (this.points?.balance ?? 0) > before) look.cheer();
   }
 
   /** Read the points and the streak again; the old ones stay when it fails. */

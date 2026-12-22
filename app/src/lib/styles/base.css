@@ -143,8 +143,7 @@ select {
   color: var(--text-faint);
 }
 
-/* Checkboxes are drawn here, not by WebKit: its own ones don't follow the theme,
-   and drawing them is suspected of crashing the page on some computers. */
+/* Checkboxes are drawn here: WebKit's own ones don't follow the theme. */
 input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;

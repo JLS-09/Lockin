@@ -30,7 +30,5 @@ tauri-plugin-single-instance = "2"
 [target.'cfg(target_os = "linux")'.dependencies]
 # To set the GTK program name, see `run()` in src/lib.rs.
 glib = "0.18"
-# To notice a crashed or hanging page process, see src/recovery.rs.
-gio = "0.18"
-javascriptcore-rs = "1.1"
+# WebKit's own settings and signals, see src/scrolling.rs and src/recovery.rs.
 webkit2gtk = { version = "2.0", features = ["v2_40"] }

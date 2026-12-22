@@ -15,14 +15,18 @@ use sqlx::sqlite::SqlitePool;
 
 use crate::ids::stable_id;
 use crate::model::{CatalogItem, ShopItem, ShopStatus};
-use crate::{activity, now_text, points, session, stats};
+use crate::{activity, now_text, points, session, stats, streak};
 
 const CATALOG: &str = include_str!("../shop.json");
 
-/// `unlock` in shop.json: yours from the start.
+/// `unlock` in shop.json: yours from the start. The first one of its kind is in
+/// use until you choose something else.
 const UNLOCK_START: &str = "start";
 /// `unlock` in shop.json: a semester in which every week of every course is green.
 const UNLOCK_GREEN_SEMESTER: &str = "greenSemester";
+/// `unlock` in shop.json: a streak of this many days, once.
+const UNLOCK_STREAK: &str = "streak30";
+const UNLOCK_STREAK_DAYS: i64 = 30;
 /// A semester needs classes in at least this many weeks to count as fully
 /// green, so a schedule that holds only a few weeks doesn't unlock anything.
 const GREEN_SEMESTER_WEEKS: usize = 6;
@@ -42,15 +46,8 @@ fn find(id: &str) -> Result<CatalogItem> {
 /// The shop as the app shows it: your points, and every item with whether you
 /// own it and use it. Something you've just earned is unlocked first.
 pub async fn status(pool: &SqlitePool, now: DateTime<Utc>) -> Result<ShopStatus> {
+    unlock_earned(pool, now).await?;
     let owned = owned(pool).await?;
-    if !owned.contains_key("evergreen") && green_semester(pool, now).await? {
-        for item in catalog()? {
-            if item.unlock.as_deref() == Some(UNLOCK_GREEN_SEMESTER) {
-                add_owned(pool, &item.id, now).await?;
-            }
-        }
-    }
-    let owned = self::owned(pool).await?;
     let mut items: Vec<ShopItem> = catalog()?
         .into_iter()
         .map(|item| ShopItem {
@@ -60,7 +57,7 @@ pub async fn status(pool: &SqlitePool, now: DateTime<Utc>) -> Result<ShopStatus>
         })
         .collect();
 
-    // Without a choice, the one you have from the start is in use.
+    // Without a choice, the first one you have from the start is in use.
     let kinds: Vec<String> = items.iter().map(|x| x.item.kind.clone()).collect();
     for kind in kinds {
         if !items.iter().any(|x| x.item.kind == kind && x.active)
@@ -75,6 +72,26 @@ pub async fn status(pool: &SqlitePool, now: DateTime<Utc>) -> Result<ShopStatus>
         balance: points::balance(pool).await?,
         items,
     })
+}
+
+/// Unlock what isn't for sale and you've earned by now. Yours from then on, also
+/// when the streak ends or an activity is unchecked later.
+async fn unlock_earned(pool: &SqlitePool, now: DateTime<Utc>) -> Result<()> {
+    let owned = owned(pool).await?;
+    for item in catalog()? {
+        if owned.contains_key(&item.id) {
+            continue;
+        }
+        let earned = match item.unlock.as_deref() {
+            Some(UNLOCK_GREEN_SEMESTER) => green_semester(pool, now).await?,
+            Some(UNLOCK_STREAK) => streak::streak(pool, now).await?.best >= UNLOCK_STREAK_DAYS,
+            _ => false,
+        };
+        if earned {
+            add_owned(pool, &item.id, now).await?;
+        }
+    }
+    Ok(())
 }
 
 /// The items you own, with whether each is in use. When two computers chose
@@ -169,13 +186,20 @@ pub async fn use_item(pool: &SqlitePool, item_id: &str) -> Result<()> {
     if !from_the_start && !owned(pool).await?.contains_key(item_id) {
         bail!("you don't own this yet");
     }
+    // The first one from the start needs no row: it's in use when nothing else
+    // is. The others (a black coat) get theirs here, to remember the choice.
+    let first = catalog()?
+        .into_iter()
+        .find(|x| x.kind == item.kind && x.unlock.as_deref() == Some(UNLOCK_START));
+    if from_the_start && first.is_some_and(|first| first.id != item.id) {
+        add_owned(pool, &item.id, Utc::now()).await?;
+    }
     let mut transaction = pool.begin().await?;
     for other in catalog()? {
         if other.kind != item.kind {
             continue;
         }
         // Only rows that change (`updated_at` means "changed" for the sync).
-        // What you have from the start has no row: it's in use when nothing else is.
         let active = other.id == item.id;
         sqlx::query(
             "UPDATE owned_item SET active = ?, updated_at = ? WHERE id = ? AND active != ?",
