@@ -55,9 +55,9 @@ study sessions that block distracting apps and websites.
 - **Shop:** spend your points on themes (dark and light ones), with a live preview before
   you buy. One can't be bought, only unlocked with a fully green semester. Points never
   buy breaks or unblocking
-- **Pets:** a pixel-art animal that runs along the bottom of the window. The cat is yours
-  from the start, ten others and five accessories are in the shop, and the night owl comes
-  with a 30-day streak. It jumps when you check something off or finish a session, and
+- **Pets:** a pixel-art animal that runs along the bottom of the window. You start
+  without one: eleven pets and five accessories are for sale in the shop, and the night
+  owl comes with a 30-day streak. It jumps when you check something off or finish a session, and
   stays calm on the Session page until your break
 - **Blocking apps and websites:** your own block profiles (Settings → Block profiles,
   e.g. "Strict" and "Light"), with apps picked from your menu (Flatpaks too) or added by

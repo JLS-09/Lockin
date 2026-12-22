@@ -6,7 +6,7 @@
   // Rust decides what you own and can pay (shop.rs), this page shows it.
   import { untrack } from "svelte";
   import { api, type ShopItem, type ShopStatus } from "$lib/api";
-  import PetLoop from "$lib/components/PetLoop.svelte";
+  import PetSprite from "$lib/components/PetSprite.svelte";
   import ThemePreview from "$lib/components/ThemePreview.svelte";
   import { formatNumber, t, type Key } from "$lib/i18n/index.svelte";
   import { live } from "$lib/session/live.svelte";
@@ -19,8 +19,9 @@
     { kind: "accessory", label: "shop.accessories", note: "shop.accessoriesNote", use: "shop.useAccessory", using: "shop.usingAccessory" },
   ] as const;
 
-  /** What each pet does on its card, until you pick it: then it runs. */
-  const petAnims: Record<string, Anim> = {
+  /** The pose of each pet on its card. Only the one in the preview moves: a page
+   *  full of moving pets made the app lag. */
+  const petPoses: Record<string, Anim> = {
     cat: "sit",
     corgi: "happy",
     hedgehog: "walk",
@@ -30,12 +31,12 @@
     redpanda: "sit",
   };
   /** Who wears each accessory on its card. */
-  const models: Record<string, { pet: string; anim: Anim }> = {
-    beanie: { pet: "cat", anim: "sit" },
-    scarf: { pet: "fox", anim: "idle" },
-    party: { pet: "corgi", anim: "happy" },
-    crown: { pet: "capybara", anim: "idle" },
-    helmet: { pet: "redpanda", anim: "walk" },
+  const models: Record<string, { pet: string; pose: Anim }> = {
+    beanie: { pet: "cat", pose: "sit" },
+    scarf: { pet: "fox", pose: "idle" },
+    party: { pet: "corgi", pose: "happy" },
+    crown: { pet: "capybara", pose: "idle" },
+    helmet: { pet: "redpanda", pose: "walk" },
   };
 
   let shop = $state<ShopStatus | null>(null);
@@ -161,10 +162,10 @@
               </span>
             {:else}
               {@const sheet = sheetOf(item.kind === "pet" ? item.id : models[item.id]?.pet, look.coat)}
-              {@const still = item.kind === "pet" ? petAnims[item.id] : models[item.id]?.anim}
+              {@const pose = (item.kind === "pet" ? petPoses[item.id] : models[item.id]?.pose) ?? "idle"}
               <span class="swatch portrait" aria-hidden="true">
                 {#if sheet}
-                  <PetLoop {sheet} accessory={item.kind === "accessory" ? item.id : undefined} anim={item === selected ? "run" : (still ?? "idle")} />
+                  <PetSprite {sheet} accessory={item.kind === "accessory" ? item.id : undefined} anim={pose} frame={0} />
                 {:else}
                   <svg class="nothing" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M5.6 5.6l12.8 12.8" /></svg>
                 {/if}
@@ -199,7 +200,7 @@
             {/each}
           </div>
         {/if}
-        <p class="note">{t(category.note)}</p>
+        {#if !nothing}<p class="note">{t(category.note)}</p>{/if}
         {#if selected.active}
           <button class="btn wide" disabled>{t(nothing ? "shop.using" : category.using)}</button>
         {:else if selected.owned}

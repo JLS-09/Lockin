@@ -122,23 +122,27 @@ async fn each_kind_has_its_own_choice() {
     for id in ["paper", "otter", "beanie", "coat-orange"] {
         assert!(item(&pool, id).await.active, "{id}");
     }
-    assert!(!item(&pool, "cat").await.active);
+    assert!(!item(&pool, "no-pet").await.active);
 }
 
 #[tokio::test]
 async fn free_things_can_be_chosen_too() {
-    let pool = with_points(0).await;
-    // A black cat, a hat off, and no pet at all.
+    let pool = with_points(200).await;
+    // You start without a pet. The cat costs points, its coats don't.
+    assert!(item(&pool, "no-pet").await.active);
+    assert!(shop::use_item(&pool, "cat").await.is_err());
+    shop::buy(&pool, "cat", now()).await.unwrap();
+    shop::use_item(&pool, "cat").await.unwrap();
+    assert!(item(&pool, "cat").await.active);
+    assert!(!item(&pool, "no-pet").await.active);
     shop::use_item(&pool, "coat-black").await.unwrap();
     assert!(item(&pool, "coat-black").await.active);
     assert!(!item(&pool, "coat-orange").await.active);
+    // And back to what you started with.
     shop::use_item(&pool, "no-pet").await.unwrap();
+    shop::use_item(&pool, "coat-orange").await.unwrap();
     assert!(item(&pool, "no-pet").await.active);
     assert!(!item(&pool, "cat").await.active);
-    // And back to what you started with.
-    shop::use_item(&pool, "cat").await.unwrap();
-    shop::use_item(&pool, "coat-orange").await.unwrap();
-    assert!(item(&pool, "cat").await.active);
     assert!(item(&pool, "coat-orange").await.active);
     assert_eq!(points::balance(&pool).await.unwrap(), 0);
 }
