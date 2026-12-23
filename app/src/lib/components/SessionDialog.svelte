@@ -4,7 +4,8 @@
   // end of the semester". Not in the mockups; built like the deadline dialog.
   // The block profile picks the apps the session closes (Settings → Block profiles);
   // a new session starts with the profile of the last one planned.
-  // Opened with `openNew(day)` (the Study session button, N) or `openEdit(session)`.
+  // Opened with `openNew(day)` (the Study session button, N), `openNew(day, times)`
+  // (a click in the week) or `openEdit(session)`.
   // Enter saves, Escape closes. A session of a weekly repeat can be deleted
   // alone or together with its later weeks.
   import type { BlockProfile, Course, StudySession } from "$lib/api";
@@ -60,9 +61,10 @@
 
   /**
    * A new session on `day`. Today it starts at the next whole hour, another day
-   * at 13:00; it lasts two hours, as most sessions in the mockups do.
+   * at 13:00; it lasts two hours, as most sessions in the mockups do. `times`:
+   * the ones you pointed at in the week.
    */
-  export function openNew(day: Date) {
+  export function openNew(day: Date, times?: { start: Date; end: Date }) {
     const now = new Date();
     const today = isoDate(day) === isoDate(now);
     const from = today ? now.getHours() + 1 : 13;
@@ -73,6 +75,10 @@
     date = isoDate(day);
     start = `${String(Math.min(from, 23)).padStart(2, "0")}:00`;
     end = `${String(Math.min(from + 2, 23)).padStart(2, "0")}:${from + 2 > 23 ? "59" : "00"}`;
+    if (times) {
+      start = clock(times.start);
+      end = clock(times.end);
+    }
     weekly = false;
     show();
   }

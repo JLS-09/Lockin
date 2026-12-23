@@ -1,11 +1,12 @@
 // What you use from the shop: the theme, your pet (with the cat's coat) and its
-// accessory. Which ones is in the database (and syncs with your other computer).
+// accessory, the background, the effect and the borders. Which ones is in the database (and syncs with your other computer).
 //
 // A theme is a set of values for the color tokens (styles/themes.css), switched
 // by `data-theme` on <html>. The last one is also remembered in this webview, so
 // the app starts in the right colors at once instead of flashing dark first.
 
 import { api, type ShopItem } from "$lib/api";
+import { confettiAtInput } from "$lib/effects/confetti";
 import { sheetOf } from "$lib/pets/pets";
 
 const STORAGE_KEY = "lockin.theme";
@@ -42,6 +43,16 @@ class Look {
     return this.#inUse.coat ?? "coat-orange";
   }
 
+  /** The background's id in backgrounds/scenes.ts; "no-background" without one. */
+  get background(): string {
+    return this.#inUse.background ?? "no-background";
+  }
+
+  /** Pixel corners on the blocks of the week instead of round ones. */
+  get pixelCorners(): boolean {
+    return this.#inUse.border === "pixel";
+  }
+
   /** Show an item everywhere. Only what it looks like: `api.useItem` saves it. */
   apply(kind: ShopItem["kind"], id: string) {
     this.#inUse[kind] = id;
@@ -67,6 +78,7 @@ class Look {
   /** You checked something off or finished a session. */
   cheer() {
     this.cheers += 1;
+    if (this.#inUse.effect === "confetti") confettiAtInput();
   }
 }
 

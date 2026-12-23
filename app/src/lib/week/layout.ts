@@ -179,3 +179,50 @@ export function shownRange(layout: WeekLayout): [Date, Date] {
   return [layout.days[0].date, layout.days[layout.days.length - 1].date];
 }
 
+
+/** A free place in the grid for a new study session. */
+export interface Spot {
+  start: Date;
+  end: Date;
+  column: number;
+  rowStart: number;
+  rowEnd: number;
+}
+
+/** A click plans from a quarter past, half past, … */
+const SPOT_STEP = 15;
+/** … for two hours, as the dialog does, or until the next class or session. */
+const SPOT_MINUTES = 120;
+
+/**
+ * Where a session goes when you point at `minutes` (after midnight) of a day;
+ * null where there's no room: in the past, or on a class or a session.
+ */
+export function freeSpot(layout: WeekLayout, day: DayColumn, minutes: number, now: Date): Spot | null {
+  const busy = [...layout.blocks.filter((b) => b.block.status !== "cancelled"), ...layout.sessions]
+    .filter((b) => b.column === day.column)
+    .map((b) => {
+      const minutesOf = (row: number) => layout.firstHour * 60 + (row - 2) * SLOT_MINUTES;
+      return { start: minutesOf(b.rowStart), end: minutesOf(b.rowEnd) };
+    });
+  if (busy.some((b) => b.start <= minutes && minutes < b.end)) return null;
+
+  // Not in the class before: right after one that ends at 12:10, it starts at 12:10.
+  const lastEnd = Math.max(0, ...busy.filter((b) => b.end <= minutes).map((b) => b.end));
+  const start = Math.max(Math.floor(minutes / SPOT_STEP) * SPOT_STEP, lastEnd);
+  const nextStart = Math.min(...busy.filter((b) => b.start > minutes).map((b) => b.start));
+  const end = Math.min(start + SPOT_MINUTES, nextStart, 24 * 60 - 1);
+  if (end - start < SPOT_STEP) return null;
+
+  const at = (m: number) =>
+    new Date(day.date.getFullYear(), day.date.getMonth(), day.date.getDate(), Math.floor(m / 60), m % 60);
+  if (at(start) <= now) return null;
+  return {
+    start: at(start),
+    end: at(end),
+    column: day.column,
+    rowStart: rowFor(start, layout.firstHour),
+    // The grid ends at its last hour, also when the session goes on.
+    rowEnd: Math.min(rowFor(end, layout.firstHour), layout.slots + 2),
+  };
+}

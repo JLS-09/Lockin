@@ -4,7 +4,7 @@
   // class you clicked, today's activities, the Urgent and Deadlines panels and
   // this week's other activities. Deadlines show as chips under the day headers; clicking
   // one opens the same dialog as on the Urgent page. Study sessions are blocks in
-  // the grid: the Study session button (N) plans one, clicking a planned one
+  // the grid: the Study session button (N) or a click on a free place plans one, clicking a planned one
   // changes it, the running one opens the Session page.
   //
   // Keys: ← / → switch weeks, Home goes to this week, A adds an activity,
@@ -25,6 +25,7 @@
     type Deadline,
     type StudySession,
   } from "$lib/api";
+  import Background from "$lib/components/Background.svelte";
   import BlockPanel from "$lib/components/BlockPanel.svelte";
   import ChangesBanner from "$lib/components/ChangesBanner.svelte";
   import DeadlineDialog from "$lib/components/DeadlineDialog.svelte";
@@ -46,6 +47,7 @@
   import { sessionName } from "$lib/session/labels";
   import { live } from "$lib/session/live.svelte";
   import { isEditable, saveSession, type SessionFields } from "$lib/session/sessions";
+  import { look } from "$lib/shop/look.svelte";
   import { WeekData } from "$lib/week/data.svelte";
   import { layoutWeek, shownRange } from "$lib/week/layout";
 
@@ -440,40 +442,46 @@
 
   <div class="content">
     <section class="calendar" aria-label={t("week.calendar")}>
-      {#if !week || !layout}
-        <p class="empty">{t("week.loading")}</p>
-      {:else}
-        {#key week.monday}
-          <div in:weekIn>
-            <WeekGrid
-              {layout}
-              activities={week.activities}
-              courses={data.courseById}
-              rules={data.rules}
-              {now}
-              {selectedId}
-              deadlines={data.deadlines}
-              onSelect={select}
-              onShowAnyway={(block) => data.showAnyway(block)}
-              onOpenDeadline={openDeadline}
-              onOpenSession={openSession}
-              {profiles}
-            />
-          </div>
-        {/key}
-        <!-- On top of the grid, so the grid doesn't jump between empty and full weeks. -->
-        {#if !data.hasSchedule}
-          <div class="empty no-schedule">
-            <div class="no-schedule-card">
-              <h2>{t("week.noSchedule")}</h2>
-              <p>{t("week.noScheduleHint")}</p>
-              <a class="btn btn-primary" href="/settings#schedule">{t("week.addSchedule")}</a>
+      <!-- Never moves while you study. -->
+      <Background id={look.background} still={live.current?.state.phase === "working"} />
+      <div class="scroller">
+        {#if !week || !layout}
+          <p class="empty">{t("week.loading")}</p>
+        {:else}
+          {#key week.monday}
+            <div in:weekIn>
+              <WeekGrid
+                {layout}
+                activities={week.activities}
+                courses={data.courseById}
+                rules={data.rules}
+                {now}
+                {selectedId}
+                deadlines={data.deadlines}
+                onSelect={select}
+                onShowAnyway={(block) => data.showAnyway(block)}
+                onOpenDeadline={openDeadline}
+                onOpenSession={openSession}
+                onPlan={(spot) => sessionDialog?.openNew(spot.start, spot)}
+                pixel={look.pixelCorners}
+                {profiles}
+              />
             </div>
-          </div>
-        {:else if week.blocks.length === 0 && data.sessions.length === 0}
-          <p class="empty">{t("week.empty")}</p>
+          {/key}
+          <!-- On top of the grid, so the grid doesn't jump between empty and full weeks. -->
+          {#if !data.hasSchedule}
+            <div class="empty no-schedule">
+              <div class="no-schedule-card">
+                <h2>{t("week.noSchedule")}</h2>
+                <p>{t("week.noScheduleHint")}</p>
+                <a class="btn btn-primary" href="/settings#schedule">{t("week.addSchedule")}</a>
+              </div>
+            </div>
+          {:else if week.blocks.length === 0 && data.sessions.length === 0}
+            <p class="empty">{t("week.empty")}</p>
+          {/if}
         {/if}
-      {/if}
+      </div>
     </section>
 
     <aside>
@@ -604,6 +612,10 @@
     background: var(--surface-1);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
+  }
+
+  .scroller {
+    position: relative;
     padding: var(--space-2) var(--space-2) var(--space-3);
     overflow-x: auto;
     /* Keeps the sliding week inside the panel. */

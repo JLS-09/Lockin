@@ -26,5 +26,12 @@
   { "id": "scarf", "kind": "accessory", "price": 150, "unlock": null },
   { "id": "party", "kind": "accessory", "price": 200, "unlock": null },
   { "id": "crown", "kind": "accessory", "price": 900, "unlock": null },
-  { "id": "helmet", "kind": "accessory", "price": 1500, "unlock": null }
+  { "id": "helmet", "kind": "accessory", "price": 1500, "unlock": null },
+  { "id": "no-background", "kind": "background", "price": 0, "unlock": "start" },
+  { "id": "stars", "kind": "background", "price": 700, "unlock": null },
+  { "id": "rain", "kind": "background", "price": 650, "unlock": null },
+  { "id": "no-effect", "kind": "effect", "price": 0, "unlock": "start" },
+  { "id": "confetti", "kind": "effect", "price": 250, "unlock": null },
+  { "id": "round", "kind": "border", "price": 0, "unlock": "start" },
+  { "id": "pixel", "kind": "border", "price": 350, "unlock": null }
 ]

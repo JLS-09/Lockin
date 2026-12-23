@@ -14,6 +14,7 @@
   import { api } from "$lib/api";
   import Pet from "$lib/components/Pet.svelte";
   import Sidebar from "$lib/components/Sidebar.svelte";
+  import { followInput } from "$lib/effects/confetti";
   import { i18n } from "$lib/i18n/index.svelte";
   import { live } from "$lib/session/live.svelte";
   import { look } from "$lib/shop/look.svelte";
@@ -33,6 +34,9 @@
   const petCalm = $derived(
     page.url.pathname === "/session" && live.current?.state.phase === "working",
   );
+
+  // The confetti bursts where you checked something off.
+  $effect(() => followInput());
 
   onMount(() => {
     // A language chosen in Settings is saved for the daemon too; that one wins.

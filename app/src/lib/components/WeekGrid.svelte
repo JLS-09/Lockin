@@ -5,7 +5,8 @@
   // Deadlines (not in the mockups) sit under the day headers as small chips,
   // like all-day events in a calendar: most are due at 23:59, after the grid ends.
   // Study sessions are blocks with a lock, as in the mockup: planned ones with a
-  // border, the running one pulsing with "Live" and the time left.
+  // border, the running one pulsing with "Live" and the time left. Pointing at a
+  // free place shows where a new session would go, a click there plans it.
   import type {
     Activity,
     BlockProfile,
@@ -20,7 +21,14 @@
   import { isIgnored } from "$lib/api";
   import { formatDate, formatDay, formatTime, isoDate, t, tn } from "$lib/i18n/index.svelte";
   import { ignoringRule, kindLabel } from "$lib/week/labels";
-  import { SLOT_MINUTES, columnForDate, rowForTime, type WeekLayout } from "$lib/week/layout";
+  import {
+    SLOT_MINUTES,
+    columnForDate,
+    freeSpot,
+    rowForTime,
+    type Spot,
+    type WeekLayout,
+  } from "$lib/week/layout";
   import { blockProgress } from "$lib/week/status";
   import StatusIcon from "./StatusIcon.svelte";
 
@@ -36,6 +44,8 @@
     onShowAnyway,
     onOpenDeadline,
     onOpenSession,
+    onPlan,
+    pixel = false,
     profiles = [],
   }: {
     layout: WeekLayout;
@@ -56,6 +66,10 @@
     onOpenDeadline: (deadline: Deadline) => void;
     /** Click on a study session. */
     onOpenSession: (session: StudySession) => void;
+    /** Click on a free place: plan a session there. */
+    onPlan: (spot: Spot) => void;
+    /** Pixel corners on the blocks (from the shop). */
+    pixel?: boolean;
     /** For the profile name on a session ("13:00–15:30 · Strict"). */
     profiles?: BlockProfile[];
   } = $props();
@@ -128,6 +142,34 @@
     }
   }
 
+  // The free place under the mouse, shown as a preview of the new session.
+  let spot = $state<Spot | null>(null);
+
+  function followMouse(event: PointerEvent) {
+    const found = spotAt(event);
+    // Only when it's another place: the mouse moves far more often than that.
+    if (found?.start.getTime() !== spot?.start.getTime()) spot = found;
+  }
+
+  /** The free place at the mouse; null on a block, the headers or the hours. */
+  function spotAt(event: MouseEvent): Spot | null {
+    const grid = event.currentTarget as HTMLElement;
+    if ((event.target as Element).closest(".blk, .day, .hour")) return null;
+    const first = grid.querySelector(".day")?.getBoundingClientRect();
+    if (!first) return null;
+    const box = grid.getBoundingClientRect();
+    const day = layout.days[Math.floor((event.clientX - first.left) / first.width)];
+    const hourHeight = (box.bottom - first.bottom) / hours.length;
+    const minutes = (layout.firstHour + (event.clientY - first.bottom) / hourHeight) * 60;
+    if (!day || event.clientX < first.left || event.clientY < first.bottom) return null;
+    return freeSpot(layout, day, minutes, new Date());
+  }
+
+  function planHere(event: MouseEvent) {
+    const found = spotAt(event);
+    if (found) onPlan(found);
+  }
+
   /** "Fri 13:00" */
   function dayAndTime(text: string): string {
     const date = new Date(text);
@@ -135,8 +177,14 @@
   }
 </script>
 
+<!-- For the mouse only: with the keyboard, N plans a session on any day and time. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div
   class="grid"
+  class:has-spot={spot}
+  onpointermove={followMouse}
+  onpointerleave={() => (spot = null)}
+  onclick={planHere}
   style:--chip-rows={chipRows}
   style:grid-template-columns="var(--hour-column) repeat({layout.days.length}, minmax(0, 1fr))"
   style:grid-template-rows="var(--header-height) repeat({layout.slots}, calc(var(--hour-height) / {slotsPerHour}))"
@@ -227,6 +275,7 @@
       {@const line = kind ? `${kind} · ${times}` : times}
       <div
         class="blk cancelled"
+        class:pixel-corners={pixel}
         class:selected
         style={position}
         role="button"
@@ -251,6 +300,7 @@
         : t("block.moved")}
       <div
         class="blk"
+        class:pixel-corners={pixel}
         class:selected
         style={position}
         role="button"
@@ -287,6 +337,7 @@
     {@const position = `grid-column: ${placed.column}; grid-row: ${placed.rowStart} / ${placed.rowEnd}; --lane: ${placed.lane}; --lanes: ${placed.lanes}`}
     <div
       class="blk session {status}"
+      class:pixel-corners={pixel}
       style={position}
       role="button"
       tabindex="0"
@@ -322,6 +373,23 @@
       {/if}
     </div>
   {/each}
+
+  {#if spot}
+    <div
+      class="blk session spot"
+      class:pixel-corners={pixel}
+      style="grid-column: {spot.column}; grid-row: {spot.rowStart} / {spot.rowEnd}; --lane: 0; --lanes: 1"
+      aria-hidden="true"
+    >
+      <div class="blk-title">
+        <span class="name">
+          <svg class="icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+          <span class="ellipsis">{t("session.untitled")}</span>
+        </span>
+      </div>
+      <span class="session-times">{formatTime(spot.start)}–{formatTime(spot.end)}</span>
+    </div>
+  {/if}
 
   {#if todayColumn !== null && nowRow !== null}
     <div class="now" style:grid-column={todayColumn} style:grid-row={nowRow} aria-hidden="true"></div>
@@ -465,7 +533,9 @@
     margin: 2px 4px 2px calc(4px + (100% - 8px) * var(--lane) / var(--lanes));
     padding: 6px 10px;
     border-radius: var(--radius);
-    background: color-mix(in srgb, var(--course) var(--course-tint), var(--bg));
+    --fill: color-mix(in srgb, var(--course) var(--course-tint), var(--bg));
+    --edge: color-mix(in srgb, var(--course) 55%, var(--bg));
+    background: var(--fill);
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -487,6 +557,7 @@
 
   /* The block whose panel is open. */
   .blk.selected {
+    --edge: var(--control);
     outline: 2px solid var(--control);
     outline-offset: -1px;
   }
@@ -550,8 +621,9 @@
   }
 
   .cancelled {
-    background: var(--cancelled-surface);
-    border: 1px solid var(--border-strong);
+    --fill: var(--cancelled-surface);
+    --edge: var(--border-strong);
+    border: 1px solid var(--edge);
   }
 
   .cancelled .name {
@@ -566,7 +638,7 @@
   }
 
   .ignored {
-    background: transparent;
+    --fill: transparent;
     border: 1px dashed var(--border-dashed);
     color: var(--text-faint);
   }
@@ -587,7 +659,8 @@
 
   /* Study sessions: grey with a lock, no course tint (the course is in the text). */
   .session {
-    background: var(--session-surface);
+    --fill: var(--session-surface);
+    --edge: var(--session-border);
   }
 
   .session .lock {
@@ -595,11 +668,27 @@
   }
 
   .session.planned {
-    border: 1px solid var(--session-border);
+    border: 1px solid var(--edge);
   }
 
   .session.running {
-    background: var(--session-live-surface);
+    --fill: var(--session-live-surface);
+  }
+
+  /* Where a click plans a session. It lets the mouse through to the grid. */
+  .grid.has-spot {
+    cursor: pointer;
+  }
+
+  .spot {
+    border: 1px dashed var(--control);
+    opacity: 0.85;
+    pointer-events: none;
+  }
+
+  .spot .session-times {
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
   }
 
   .session.running .session-times {

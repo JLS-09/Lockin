@@ -278,7 +278,7 @@ export interface CurrentSession {
 export interface ShopItem {
   id: string;
   /** "coat" is the cat's; it's chosen with the cat, not in a tab of its own. */
-  kind: "theme" | "pet" | "coat" | "accessory";
+  kind: "theme" | "pet" | "coat" | "accessory" | "background" | "effect" | "border";
   /** In points; 0 when it isn't for sale. */
   price: number;
   /** How you get it without paying; null = for sale. */

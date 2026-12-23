@@ -40,8 +40,8 @@ study sessions that block distracting apps and websites.
 - **Filter rules** to ignore blocks you don't attend (e.g. "zelfstandig werk"), with a
   manual exception per block
 - **Dutch and English**, switchable without a restart; keyboard shortcuts throughout
-- **Study sessions:** plan them in the week view (N), once or every week until the end of
-  the semester. A background daemon (systemd user service) starts and ends them on time,
+- **Study sessions:** plan them in the week view (click a free place, or N), once or
+  every week until the end of the semester. A background daemon (systemd user service) starts and ends them on time,
   also when the app is closed, and syncs the feeds every hour. The Session page shows the
   running session with its timer, break credit (5 min per 30 min studied, B takes a
   break), its log and an emergency stop: keep it open for two minutes and the daemon
@@ -59,6 +59,9 @@ study sessions that block distracting apps and websites.
   without one: eleven pets and five accessories are for sale in the shop, and the night
   owl comes with a 30-day streak. It jumps when you check something off or finish a session, and
   stays calm on the Session page until your break
+- **Backgrounds, confetti and pixel corners:** a starry sky or rain on glass behind the
+  week, a burst when you check something off, and pixel-art borders on the blocks. The
+  background stands still while you study
 - **Blocking apps and websites:** your own block profiles (Settings → Block profiles,
   e.g. "Strict" and "Light"), with apps picked from your menu (Flatpaks too) or added by
   program name, and websites. While you study, the daemon closes the apps and blocks the
@@ -83,7 +86,7 @@ study sessions that block distracting apps and websites.
 
 **Planned**
 
-- **Backgrounds** and effects in the shop (phase 6)
+- **A package** to install, instead of building Lockin yourself
 
 ## How it works
 

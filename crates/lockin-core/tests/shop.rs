@@ -126,6 +126,18 @@ async fn each_kind_has_its_own_choice() {
 }
 
 #[tokio::test]
+async fn confetti_and_pixel_corners_go_together() {
+    let pool = with_points(600).await;
+    for id in ["confetti", "pixel"] {
+        shop::buy(&pool, id, now()).await.unwrap();
+        shop::use_item(&pool, id).await.unwrap();
+    }
+    assert!(item(&pool, "confetti").await.active);
+    assert!(item(&pool, "pixel").await.active);
+    assert!(!item(&pool, "round").await.active);
+}
+
+#[tokio::test]
 async fn free_things_can_be_chosen_too() {
     let pool = with_points(200).await;
     // You start without a pet. The cat costs points, its coats don't.
