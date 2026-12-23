@@ -46,14 +46,17 @@
   // The last subject stays while the card fades out.
   let shown = $state.raw<CardSubject | null>(null);
   let height = $state(0);
-  /** Glide to the next place, but not to the first: there it just appears. */
+  /** Glide to the next place. Not to the first one, and not with a fast mouse:
+   *  then it would trail behind, so it's there at once. */
   let gliding = $state(false);
 
   let wasVisible = false;
+  let lastStep = 0;
 
   $effect.pre(() => {
     const next = subject;
-    gliding = next !== null && wasVisible;
+    gliding = next !== null && wasVisible && performance.now() - lastStep > 150;
+    lastStep = performance.now();
     wasVisible = next !== null;
     if (next) shown = next;
   });

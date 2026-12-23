@@ -182,18 +182,34 @@
   let spot = $state.raw<SpotBox | null>(null);
   /** The mouse is on it now; the last one stays while it fades out. */
   let pointing = $state(false);
-  /** Glide to the next place, but not to the first: there it just appears. */
+  /** Glide to the next place, or be there at once (see `glides`). */
   let gliding = $state(false);
+  let lastStep = 0;
 
   /** A free place, and where it is in the grid, in pixels. */
   type SpotBox = Spot & { x: number; y: number; width: number; height: number };
 
   function followMouse(event: PointerEvent) {
     const found = spotAt(event);
-    gliding = pointing && found !== null;
+    const wasPointing = pointing;
     pointing = found !== null;
+    // On a free place: no card of a block any more, one thing at a time.
+    if (found && subject) subject = null;
     // Only when it's another place: the mouse moves far more often than that.
-    if (found && found.start.getTime() !== spot?.start.getTime()) spot = found;
+    if (!found || found.start.getTime() === spot?.start.getTime()) return;
+    gliding = wasPointing && spot !== null && glides(spot, found);
+    lastStep = performance.now();
+    spot = found;
+  }
+
+  /**
+   * Only a calm step up or down glides. With a fast mouse the next step comes
+   * before a glide is over, and the preview would trail behind it; and one that
+   * changes size on its way looks stretched. Then it's in its new place at once.
+   */
+  function glides(from: SpotBox, to: SpotBox): boolean {
+    const calm = performance.now() - lastStep > 100;
+    return calm && from.x === to.x && from.width === to.width && from.height === to.height;
   }
 
   /** The free place at the mouse; null on a block, the headers or the hours. */
