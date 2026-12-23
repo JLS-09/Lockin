@@ -702,25 +702,8 @@
     inset: 0;
     border-radius: var(--radius);
     border: 1.5px solid var(--status-active);
-    animation: pulse 2s ease-in-out infinite;
+    animation: var(--pulse);
     pointer-events: none;
-  }
-
-  @keyframes pulse {
-    0%,
-    100% {
-      opacity: 0.25;
-    }
-    50% {
-      opacity: 1;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .session.running::after {
-      animation: none;
-      opacity: 0.7;
-    }
   }
 
   .live-label {

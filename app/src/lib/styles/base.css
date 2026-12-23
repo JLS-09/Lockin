@@ -246,3 +246,14 @@ input[type="checkbox"]:checked::after {
   background: var(--fill);
   clip-path: var(--stairs);
 }
+
+/* `--pulse` in tokens.css. Global names, so every component can use it. */
+@keyframes study-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}

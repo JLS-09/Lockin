@@ -67,26 +67,26 @@ async fn you_start_with_the_dark_theme() {
 
 #[tokio::test]
 async fn buying_costs_points_once() {
-    let pool = with_points(700).await;
+    let pool = with_points(1400).await;
     shop::buy(&pool, "paper", now()).await.unwrap();
-    assert_eq!(points::balance(&pool).await.unwrap(), 400);
+    assert_eq!(points::balance(&pool).await.unwrap(), 800);
     let paper = item(&pool, "paper").await;
     assert!(paper.owned && !paper.active);
 
     // Not twice, not without enough points, and not what isn't for sale.
     assert!(shop::buy(&pool, "paper", now()).await.is_err());
     let error = shop::buy(&pool, "retro", now()).await.unwrap_err();
-    assert!(error.to_string().contains("50 more"));
+    assert!(error.to_string().contains("100 more"));
     assert!(shop::buy(&pool, "evergreen", now()).await.is_err());
     assert!(shop::buy(&pool, "dark", now()).await.is_err());
     assert!(shop::buy(&pool, "nothing", now()).await.is_err());
-    assert_eq!(points::balance(&pool).await.unwrap(), 400);
+    assert_eq!(points::balance(&pool).await.unwrap(), 800);
     assert!(!item(&pool, "retro").await.owned);
 }
 
 #[tokio::test]
 async fn exactly_enough_is_enough() {
-    let pool = with_points(300).await;
+    let pool = with_points(600).await;
     shop::buy(&pool, "paper", now()).await.unwrap();
     assert_eq!(points::balance(&pool).await.unwrap(), 0);
     // A penalty takes you below zero, but never takes the item.
@@ -96,7 +96,7 @@ async fn exactly_enough_is_enough() {
 
 #[tokio::test]
 async fn one_theme_is_in_use() {
-    let pool = with_points(2000).await;
+    let pool = with_points(4000).await;
     assert!(shop::use_item(&pool, "paper").await.is_err());
     shop::buy(&pool, "paper", now()).await.unwrap();
     shop::buy(&pool, "retro", now()).await.unwrap();
@@ -112,7 +112,7 @@ async fn one_theme_is_in_use() {
 
 #[tokio::test]
 async fn each_kind_has_its_own_choice() {
-    let pool = with_points(2000).await;
+    let pool = with_points(4000).await;
     shop::buy(&pool, "paper", now()).await.unwrap();
     shop::buy(&pool, "otter", now()).await.unwrap();
     shop::buy(&pool, "beanie", now()).await.unwrap();
@@ -127,7 +127,7 @@ async fn each_kind_has_its_own_choice() {
 
 #[tokio::test]
 async fn confetti_and_pixel_corners_go_together() {
-    let pool = with_points(600).await;
+    let pool = with_points(1200).await;
     for id in ["confetti", "pixel"] {
         shop::buy(&pool, id, now()).await.unwrap();
         shop::use_item(&pool, id).await.unwrap();
@@ -139,7 +139,7 @@ async fn confetti_and_pixel_corners_go_together() {
 
 #[tokio::test]
 async fn free_things_can_be_chosen_too() {
-    let pool = with_points(200).await;
+    let pool = with_points(400).await;
     // You start without a pet. The cat costs points, its coats don't.
     assert!(item(&pool, "no-pet").await.active);
     assert!(shop::use_item(&pool, "cat").await.is_err());
@@ -193,7 +193,7 @@ async fn a_streak_of_thirty_days_unlocks_the_owl() {
 
 #[tokio::test]
 async fn the_last_choice_of_two_computers_wins() {
-    let pool = with_points(2000).await;
+    let pool = with_points(4000).await;
     shop::buy(&pool, "paper", now()).await.unwrap();
     shop::buy(&pool, "retro", now()).await.unwrap();
     // The sync brought a choice from another computer next to the one made here.

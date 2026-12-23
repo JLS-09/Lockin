@@ -104,6 +104,9 @@
   --duration-micro: 120ms; /* hover, check off, button press */
   --duration-panel: 200ms; /* switching weeks, dialogs, side panel */
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  /* The border of a running study session. It runs for the whole session, so it
+     fades in steps: a smooth fade redraws the window 60 times a second. */
+  --pulse: study-pulse 2s steps(6, jump-none) infinite;
 }
 
 /* "Reduce motion" in the system settings: only short fades. */
@@ -111,5 +114,6 @@
   :root {
     --duration-micro: 0ms;
     --duration-panel: 100ms;
+    --pulse: none;
   }
 }

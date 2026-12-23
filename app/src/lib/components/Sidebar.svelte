@@ -257,25 +257,8 @@
     inset: 0;
     border-radius: var(--radius-md);
     border: 1.5px solid var(--status-active);
-    animation: pulse 2s ease-in-out infinite;
+    animation: var(--pulse);
     pointer-events: none;
-  }
-
-  @keyframes pulse {
-    0%,
-    100% {
-      opacity: 0.25;
-    }
-    50% {
-      opacity: 1;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .live-card::after {
-      animation: none;
-      opacity: 0.7;
-    }
   }
 
   .live-head {
@@ -343,7 +326,6 @@
     background: var(--control);
     border-radius: 2px;
     transform-origin: left;
-    transition: transform var(--duration-panel) var(--ease-out);
   }
 
   .live-sub {
