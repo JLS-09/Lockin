@@ -41,14 +41,14 @@
   // At first, when a session starts or ends, and when the cloud sync brought
   // changes from another computer.
   $effect(() => {
-    void live.current?.session.id;
+    void live.sessionId;
     void live.cloudChanges;
     untrack(() => load());
   });
 
   $effect(() => {
     const timer = setInterval(() => {
-      if (live.current) load();
+      if (live.sessionId) load();
     }, REFRESH_MS);
     return () => clearInterval(timer);
   });
@@ -572,7 +572,7 @@
     border-radius: var(--radius-sm) var(--radius-sm) 0 0;
     background: var(--chart-bar);
     opacity: 0.85;
-    transition: opacity var(--duration-micro) var(--ease-out);
+    transition: opacity var(--duration-hover) var(--ease-out);
   }
 
   .bar.current {

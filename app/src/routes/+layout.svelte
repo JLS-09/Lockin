@@ -33,7 +33,7 @@
 
   // On the Session page the pet stays put while you study, until your break.
   const petCalm = $derived(
-    page.url.pathname === "/session" && live.current?.state.phase === "working",
+    page.url.pathname === "/session" && live.phase === "working",
   );
 
   // An effect plays where you checked something off.

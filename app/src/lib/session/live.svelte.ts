@@ -35,6 +35,12 @@ const KEEP_OPEN_MS = 2000;
 class LiveSession {
   /** The running session, or null. */
   current = $state<CurrentSession | null>(null);
+  /** The running session's id. `current` is new every second (it has the time you
+   *  studied); this only changes when a session starts or ends, so use it to
+   *  load something then. */
+  sessionId = $derived(this.current?.session.id);
+  /** "working" or "break"; undefined without a session. Also only when it changes. */
+  phase = $derived(this.current?.state.phase);
   /** Your points and streak; null until they're read. */
   points = $state<PointsStatus | null>(null);
   /** The daemon's status; null when it isn't running. */

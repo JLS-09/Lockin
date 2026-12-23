@@ -28,12 +28,12 @@
     rowForTime,
     type DayColumn,
     type PlacedBlock,
-    type PlacedSession,
     type Spot,
     type WeekLayout,
   } from "$lib/week/layout";
   import { frameClass } from "$lib/shop/look.svelte";
   import { blockProgress } from "$lib/week/status";
+  import BlockCard, { type CardSubject } from "./BlockCard.svelte";
   import StatusIcon from "./StatusIcon.svelte";
 
   let {
@@ -140,23 +140,22 @@
   /** Narrower than this, the grid scrolls sideways. */
   const minWidth = $derived(52 + layout.days.reduce((sum, day) => sum + widthOf(day) * 90, 0));
 
-  // The overlapping block under the mouse (or with the focus): a card beside it
-  // shows all of its text, which doesn't fit in its lane.
-  type Shown = { kind: "class"; placed: PlacedBlock } | { kind: "session"; placed: PlacedSession };
-  let shown = $state<Shown | null>(null);
+  // The block under the mouse (or with the focus): BlockCard shows all about it.
+  let subject = $state.raw<CardSubject | null>(null);
+  let grid = $state<HTMLElement>();
 
-  function show(next: Shown) {
-    shown = next.placed.lanes > 1 ? next : null;
+  function show(event: Event, column: number, what: { kind: "class"; item: ClassBlock } | { kind: "session"; item: StudySession }) {
+    const day = grid?.querySelectorAll(".day")[column - 2]?.getBoundingClientRect();
+    const block = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    clearTimeout(hideTimer);
+    if (day) subject = { ...what, block, day };
   }
 
-  /** A block's text as a tooltip, unless it has that card already. */
-  function tip(placed: { lanes: number }, text: string): string | undefined {
-    return placed.lanes > 1 ? undefined : text;
-  }
-
-  /** The card goes beside the day: to the right, or to the left for the last days. */
-  function cardColumns(column: number): string {
-    return column - 1 <= layout.days.length - 2 ? `${column + 1} / span 2` : `${column - 2} / span 2`;
+  // Not at once: on the way to the next block the card stays, and glides there.
+  let hideTimer: ReturnType<typeof setTimeout> | undefined;
+  function hide() {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => (subject = null), 60);
   }
 
   const slotsPerHour = 60 / SLOT_MINUTES;
@@ -180,32 +179,50 @@
   }
 
   // The free place under the mouse, shown as a preview of the new session.
-  let spot = $state<Spot | null>(null);
+  let spot = $state.raw<SpotBox | null>(null);
+  /** The mouse is on it now; the last one stays while it fades out. */
+  let pointing = $state(false);
+  /** Glide to the next place, but not to the first: there it just appears. */
+  let gliding = $state(false);
+
+  /** A free place, and where it is in the grid, in pixels. */
+  type SpotBox = Spot & { x: number; y: number; width: number; height: number };
 
   function followMouse(event: PointerEvent) {
     const found = spotAt(event);
+    gliding = pointing && found !== null;
+    pointing = found !== null;
     // Only when it's another place: the mouse moves far more often than that.
-    if (found?.start.getTime() !== spot?.start.getTime()) spot = found;
+    if (found && found.start.getTime() !== spot?.start.getTime()) spot = found;
   }
 
   /** The free place at the mouse; null on a block, the headers or the hours. */
-  function spotAt(event: MouseEvent): Spot | null {
-    const grid = event.currentTarget as HTMLElement;
-    if ((event.target as Element).closest(".blk, .day, .hour")) return null;
+  function spotAt(event: MouseEvent): SpotBox | null {
+    if (!grid || (event.target as Element).closest(".blk, .day, .hour")) return null;
+    const box = grid.getBoundingClientRect();
     const headers = [...grid.querySelectorAll(".day")].map((x) => x.getBoundingClientRect());
     const index = headers.findIndex((x) => x.left <= event.clientX && event.clientX < x.right);
     if (index === -1) return null;
-    const day = layout.days[index];
-    const top = headers[index].bottom;
-    const hourHeight = (grid.getBoundingClientRect().bottom - top) / hours.length;
-    const minutes = (layout.firstHour + (event.clientY - top) / hourHeight) * 60;
-    if (event.clientY < top) return null;
-    return freeSpot(layout, day, minutes, new Date());
+    const { left, bottom, width } = headers[index];
+    const slotHeight = (box.bottom - bottom) / layout.slots;
+    const minutes = layout.firstHour * 60 + ((event.clientY - bottom) / slotHeight) * SLOT_MINUTES;
+    if (event.clientY < bottom) return null;
+    const free = freeSpot(layout, layout.days[index], minutes, new Date());
+    if (!free) return null;
+    return {
+      ...free,
+      x: Math.round(left - box.left + 4),
+      y: Math.round(bottom - box.top + (free.rowStart - 2) * slotHeight + 2),
+      width: Math.round(width - 8),
+      height: Math.round((free.rowEnd - free.rowStart) * slotHeight - 4),
+    };
   }
 
   function planHere(event: MouseEvent) {
     const found = spotAt(event);
-    if (found) onPlan(found);
+    if (!found) return;
+    pointing = false;
+    onPlan(found);
   }
 
   /** "10:15–12:30" */
@@ -223,7 +240,7 @@
 <!-- "HOC · 13:30–15:00", in pieces that wrap or go away in a narrow lane. -->
 {#snippet when(line: string, kind: string | null, placed: PlacedBlock)}
   {@const block = placed.block}
-  <span class="line" title={tip(placed, line)}>
+  <span class="line">
     {#if kind}<span class="kind">{kind}</span><span class="separator">{" · "}</span>{/if}<span class="times"
       >{formatTime(new Date(block.startAt))}<span class="end">–{formatTime(new Date(block.endAt))}</span></span
     >
@@ -234,9 +251,10 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div
   class="grid"
-  class:has-spot={spot}
+  class:has-spot={pointing}
+  bind:this={grid}
   onpointermove={followMouse}
-  onpointerleave={() => (spot = null)}
+  onpointerleave={() => (pointing = false)}
   onclick={planHere}
   style:--chip-rows={chipRows}
   style:grid-template-columns="var(--hour-column) {columns}"
@@ -307,18 +325,18 @@
         tabindex="0"
         aria-pressed={selected}
         onclick={() => onSelect(block)}
-        onpointerenter={() => show({ kind: "class", placed })}
-        onpointerleave={() => (shown = null)}
-        onfocus={() => show({ kind: "class", placed })}
-        onblur={() => (shown = null)}
+        onpointerenter={(e) => show(e, placed.column, { kind: "class", item: block })}
+        onpointerleave={hide}
+        onfocus={(e) => show(e, placed.column, { kind: "class", item: block })}
+        onblur={hide}
         onkeydown={(e) => onBlockKeydown(e, block)}
       >
         <div class="blk-title">
-          <span class="ellipsis" title={tip(placed, name)}>{name}</span>
+          <span class="ellipsis">{name}</span>
           <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A9 9 0 0 1 21 12a10 10 0 0 1-2.3 3M6.6 6.6A10 10 0 0 0 3 12c2 4 5.5 6 9 6 1.6 0 3.1-.4 4.4-1.1" /></svg>
         </div>
-        <span title={tip(placed, times)}>{times}</span>
-        <span title={tip(placed, reason)}>{reason}</span>
+        <span>{times}</span>
+        <span>{reason}</span>
         <button
           class="btn btn-small"
           onclick={(e) => {
@@ -340,14 +358,14 @@
         tabindex="0"
         aria-pressed={selected}
         onclick={() => onSelect(block)}
-        onpointerenter={() => show({ kind: "class", placed })}
-        onpointerleave={() => (shown = null)}
-        onfocus={() => show({ kind: "class", placed })}
-        onblur={() => (shown = null)}
+        onpointerenter={(e) => show(e, placed.column, { kind: "class", item: block })}
+        onpointerleave={hide}
+        onfocus={(e) => show(e, placed.column, { kind: "class", item: block })}
+        onblur={hide}
         onkeydown={(e) => onBlockKeydown(e, block)}
       >
         <div class="blk-title">
-          <span class="name"><span class="dot" aria-hidden="true"></span><s class="ellipsis" title={tip(placed, name)}>{name}</s></span>
+          <span class="name"><span class="dot" aria-hidden="true"></span><s class="ellipsis">{name}</s></span>
           <span class="cancelled-label">{t("block.cancelled")}</span>
         </div>
         {@render when(line, kind, placed)}
@@ -369,24 +387,24 @@
         tabindex="0"
         aria-pressed={selected}
         onclick={() => onSelect(block)}
-        onpointerenter={() => show({ kind: "class", placed })}
-        onpointerleave={() => (shown = null)}
-        onfocus={() => show({ kind: "class", placed })}
-        onblur={() => (shown = null)}
+        onpointerenter={(e) => show(e, placed.column, { kind: "class", item: block })}
+        onpointerleave={hide}
+        onfocus={(e) => show(e, placed.column, { kind: "class", item: block })}
+        onblur={hide}
         onkeydown={(e) => onBlockKeydown(e, block)}
       >
         <div class="blk-title">
-          <span class="name"><span class="dot" aria-hidden="true"></span><span class="ellipsis" title={tip(placed, name)}>{name}</span></span>
+          <span class="name"><span class="dot" aria-hidden="true"></span><span class="ellipsis">{name}</span></span>
           {#if progress.status}<StatusIcon status={progress.status} />{/if}
         </div>
         {@render when(line, kind, placed)}
         {#if showCount}
-          <span title={tip(placed, count)}>{count}</span>
+          <span>{count}</span>
         {:else if block.location}
-          <span class="place" title={tip(placed, block.location)}>{block.location}</span>
+          <span class="place">{block.location}</span>
         {/if}
         {#if block.status === "moved"}
-          <span class="moved" title={tip(placed, movedText)}>
+          <span class="moved">
             <svg class="icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
             <span class="ellipsis">{movedText}</span>
           </span>
@@ -407,11 +425,14 @@
       style={position}
       role="button"
       tabindex="0"
-      onclick={() => onOpenSession(session)}
-      onpointerenter={() => show({ kind: "session", placed })}
-      onpointerleave={() => (shown = null)}
-      onfocus={() => show({ kind: "session", placed })}
-      onblur={() => (shown = null)}
+      onclick={() => {
+        hide();
+        onOpenSession(session);
+      }}
+      onpointerenter={(e) => show(e, placed.column, { kind: "session", item: session })}
+      onpointerleave={hide}
+      onfocus={(e) => show(e, placed.column, { kind: "session", item: session })}
+      onblur={hide}
       onkeydown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
@@ -436,55 +457,22 @@
           <StatusIcon status="planned" />
         {/if}
       </div>
-      <span class="session-times" title={tip(placed, times)}>{times}</span>
-      {#if about}<span title={tip(placed, about)}>{about}</span>{/if}
+      <span class="session-times">{times}</span>
+      {#if about}<span>{about}</span>{/if}
       {#if status === "running"}
         <span>{t("live.left", { time: hoursText(live.secondsLeft + 59) })}</span>
       {/if}
     </div>
   {/each}
 
-  {#if shown}
-    {@const { rowStart, rowEnd, column } = shown.placed}
-    {@const late = rowStart > layout.slots * 0.75}
-    <div
-      class="details"
-      class:left={column - 1 > layout.days.length - 2}
-      class:late
-      style="grid-column: {cardColumns(column)}; grid-row: {late ? `2 / ${rowEnd}` : `${rowStart} / -1`}"
-      aria-hidden="true"
-    >
-      {#if shown.kind === "class"}
-        {@const block = shown.placed.block}
-        {@const course = block.courseId ? courses.get(block.courseId) : undefined}
-        {@const progress = blockProgress(block, activities, now)}
-        <span class="details-title" style:--course={course?.color ?? "var(--text-faint)"}>
-          <span class="dot"></span>{course?.name ?? block.title}
-        </span>
-        <span>{[kindLabel(block.kind), classTimes(block)].filter(Boolean).join(" · ")}</span>
-        {#if block.location}<span>{block.location}</span>{/if}
-        {#if block.status === "cancelled"}<span class="cancelled-label">{t("block.cancelled")}</span>{/if}
-        {#if block.status === "moved" && block.movedFrom}
-          <span>{t("block.movedFrom", { from: dayAndTime(block.movedFrom) })}</span>
-        {/if}
-        {#if progress.total > 0}
-          <span>{tn("block.activities", progress.total, { done: progress.done, total: progress.total })}</span>
-        {/if}
-      {:else}
-        {@const session = shown.placed.session}
-        {@const about = sessionAbout(session, courses)}
-        <span class="details-title">{t("session.untitled")}</span>
-        <span>{sessionLine(session)}</span>
-        {#if about}<span>{about}</span>{/if}
-      {/if}
-    </div>
-  {/if}
-
   {#if spot}
+    <!-- Always the same element, moved on its own layer: it glides to the next place. -->
     <div
       class="blk session spot {frame}"
       class:tall={isTall(spot)}
-      style="grid-column: {spot.column}; grid-row: {spot.rowStart} / {spot.rowEnd}; --lane: 0; --lanes: 1; --span: 1"
+      class:visible={pointing}
+      class:gliding
+      style="--lane: 0; --lanes: 1; --span: 1; width: {spot.width}px; height: {spot.height}px; transform: translate({spot.x}px, {spot.y}px)"
       aria-hidden="true"
     >
       <div class="blk-title">
@@ -502,6 +490,9 @@
   {/if}
 </div>
 
+<svelte:window onscrollcapture={hide} onwheel={hide} />
+<BlockCard {subject} {courses} {activities} {rules} {profiles} statusOf={sessionStatus} />
+
 <style>
   .grid {
     /* Seven days (the mockup has five). Sizes from the mockup: 52 px per hour, a 40 px header row,
@@ -510,6 +501,7 @@
     --header-height: calc(40px + var(--chip-rows) * 26px);
     --hour-height: 52px;
 
+    position: relative;
     display: grid;
     /* A line every hour, starting under the header row. */
     background-image: repeating-linear-gradient(
@@ -564,7 +556,7 @@
     cursor: pointer;
     position: relative;
     z-index: 1;
-    transition: background-color var(--duration-micro) var(--ease-out);
+    transition: background-color var(--duration-hover) var(--ease-out);
   }
 
   .deadline:hover {
@@ -651,6 +643,9 @@
     font-size: var(--text-sm);
     color: var(--text-muted);
     transition: transform var(--duration-micro) var(--ease-out);
+    /* A layer of its own: lifting it, or gliding the preview past it, doesn't
+       draw the week again. */
+    will-change: transform;
   }
 
   .blk {
@@ -740,44 +735,6 @@
       -webkit-line-clamp: 3;
       line-clamp: 3;
     }
-  }
-
-  /* All of an overlapping block's text, beside its day. */
-  .details {
-    align-self: start;
-    justify-self: start;
-    z-index: 4;
-    width: max-content;
-    max-width: 260px;
-    margin: 2px 6px;
-    padding: 10px 12px;
-    border: 1px solid var(--border-dashed);
-    border-radius: var(--radius);
-    background: var(--surface-2);
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    font-size: var(--text-sm);
-    color: var(--text-muted);
-    pointer-events: none;
-  }
-
-  /* Near the end of the day it grows upwards. */
-  .details.late {
-    align-self: end;
-  }
-
-  .details.left {
-    justify-self: end;
-  }
-
-  .details-title {
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-    font-size: var(--text-base);
-    font-weight: var(--weight-bold);
-    color: var(--text);
   }
 
   .tall .blk-title {
@@ -882,10 +839,25 @@
     cursor: pointer;
   }
 
-  .spot {
+  .blk.spot {
+    position: absolute;
+    left: 0;
+    top: 0;
+    margin: 0;
     border: 1px dashed var(--control);
-    opacity: 0.85;
+    opacity: 0;
     pointer-events: none;
+    transition: opacity var(--duration-hover) var(--ease-out);
+  }
+
+  .blk.spot.visible {
+    opacity: 0.85;
+  }
+
+  .blk.spot.gliding {
+    transition:
+      transform var(--duration-hover) var(--ease-out),
+      opacity var(--duration-hover) var(--ease-out);
   }
 
   .blk.spot .session-times {
@@ -906,6 +878,8 @@
     border-radius: var(--radius);
     border: 1.5px solid var(--status-active);
     animation: var(--pulse);
+    /* Fades on the graphics card, without drawing anything again. */
+    will-change: opacity;
     pointer-events: none;
   }
 

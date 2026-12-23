@@ -384,6 +384,18 @@ struct CurrentSession {
 }
 
 /// The running session, or null.
+/// For looking into slow pages: with `LOCKIN_SHOW_LAYERS=1`, WebKit draws a border
+/// around everything that has a layer of its own, with how often it was redrawn.
+#[cfg(target_os = "linux")]
+fn show_layers(view: &webkit2gtk::WebView) {
+    use webkit2gtk::{SettingsExt, WebViewExt};
+    if std::env::var_os("LOCKIN_SHOW_LAYERS").is_some()
+        && let Some(settings) = WebViewExt::settings(view)
+    {
+        settings.set_draw_compositing_indicators(true);
+    }
+}
+
 #[tauri::command]
 async fn current_session(pool: State<'_, db::Pool>) -> CommandResult<Option<CurrentSession>> {
     let Some(running) = session::running(&pool).await.map_err(message)? else {
@@ -940,6 +952,7 @@ pub fn run() {
                 window.with_webview(|webview| {
                     scrolling::on_the_page_itself(&webview.inner());
                     recovery::reload_after_a_crash(&webview.inner());
+                    show_layers(&webview.inner());
                 })?;
             }
             Ok(())

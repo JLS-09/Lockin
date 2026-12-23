@@ -169,5 +169,8 @@
     background: transparent;
     cursor: pointer;
     pointer-events: auto;
+    /* A layer of its own. On this box, not on the pictures in it: WebKit smooths a
+       picture that is a layer itself, and pixel art gets blurry. */
+    will-change: transform;
   }
 </style>

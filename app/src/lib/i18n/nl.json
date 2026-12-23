@@ -654,5 +654,6 @@
   "shop.item.sketch.name": "Handgetekend",
   "shop.item.sketch.desc": "Lijnen die net niet recht zijn.",
   "shop.item.glow.name": "Neongloed",
-  "shop.item.glow.desc": "Licht rond elk blok."
+  "shop.item.glow.desc": "Licht rond elk blok.",
+  "card.hours": "{time} u"
 }

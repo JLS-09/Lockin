@@ -70,7 +70,7 @@
 
   // The running session's closes, every few seconds (the daemon checks every 2).
   $effect(() => {
-    const id = live.current?.session.id;
+    const id = live.sessionId;
     if (!id) {
       closes = [];
       return;
@@ -129,7 +129,7 @@
 
   // Reload when a session starts or ends.
   $effect(() => {
-    void live.current?.session.id;
+    void live.sessionId;
     untrack(() => loadSessions());
   });
 
@@ -730,6 +730,8 @@
     border-radius: var(--radius-lg);
     border: 1.5px solid var(--status-active);
     animation: var(--pulse);
+    /* Fades on the graphics card, without drawing anything again. */
+    will-change: opacity;
     pointer-events: none;
   }
 
@@ -974,7 +976,7 @@
     background: transparent;
     text-align: left;
     cursor: pointer;
-    transition: background-color var(--duration-micro) var(--ease-out);
+    transition: background-color var(--duration-hover) var(--ease-out);
   }
 
   .line:hover {

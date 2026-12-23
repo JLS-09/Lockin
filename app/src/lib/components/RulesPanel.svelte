@@ -137,7 +137,7 @@
     color: var(--text-muted);
     cursor: pointer;
     opacity: 0;
-    transition: opacity var(--duration-micro) var(--ease-out);
+    transition: opacity var(--duration-hover) var(--ease-out);
   }
 
   li:hover .tool,

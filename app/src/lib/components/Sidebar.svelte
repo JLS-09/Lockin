@@ -207,8 +207,8 @@
     font-size: var(--text-md);
     font-weight: var(--weight-medium);
     transition:
-      background-color var(--duration-micro) var(--ease-out),
-      color var(--duration-micro) var(--ease-out);
+      background-color var(--duration-hover) var(--ease-out),
+      color var(--duration-hover) var(--ease-out);
   }
 
   .nav-link:hover {
@@ -258,6 +258,8 @@
     border-radius: var(--radius-md);
     border: 1.5px solid var(--status-active);
     animation: var(--pulse);
+    /* Fades on the graphics card, without drawing anything again. */
+    will-change: opacity;
     pointer-events: none;
   }
 

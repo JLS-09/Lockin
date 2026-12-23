@@ -101,17 +101,19 @@
   --radius-lg: 12px;
 
   /* Motion: smooth but fast. Only animate transform and opacity. */
-  --duration-micro: 120ms; /* hover, check off, button press */
+  --duration-hover: 80ms; /* colors under the mouse */
+  --duration-micro: 120ms; /* check off, button press, something that moves a little */
   --duration-panel: 200ms; /* switching weeks, dialogs, side panel */
-  --ease-out: cubic-bezier(0.2, 0, 0, 1);
-  /* The border of a running study session. It runs for the whole session, so it
-     fades in steps: a smooth fade redraws the window 60 times a second. */
-  --pulse: study-pulse 2s steps(6, jump-none) infinite;
+  /* Most of the way in the first frames, then a soft landing. */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* The border of a running study session. */
+  --pulse: study-pulse 2s ease-in-out infinite;
 }
 
 /* "Reduce motion" in the system settings: only short fades. */
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --duration-hover: 0ms;
     --duration-micro: 0ms;
     --duration-panel: 100ms;
     --pulse: none;

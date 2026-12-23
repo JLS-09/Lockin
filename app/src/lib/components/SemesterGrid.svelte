@@ -180,7 +180,7 @@
     background: var(--surface-2);
     cursor: pointer;
     transition:
-      background-color var(--duration-micro) var(--ease-out),
+      background-color var(--duration-hover) var(--ease-out),
       transform var(--duration-micro) var(--ease-out);
   }
 

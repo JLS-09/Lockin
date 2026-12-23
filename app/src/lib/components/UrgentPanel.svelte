@@ -134,7 +134,7 @@
     border-radius: var(--radius);
     color: var(--text);
     text-decoration: none;
-    transition: background-color var(--duration-micro) var(--ease-out);
+    transition: background-color var(--duration-hover) var(--ease-out);
   }
 
   .line:hover {
@@ -170,7 +170,7 @@
     background: transparent;
     cursor: pointer;
     transition:
-      background-color var(--duration-micro) var(--ease-out),
+      background-color var(--duration-hover) var(--ease-out),
       transform var(--duration-micro) var(--ease-out);
   }
 

@@ -8,30 +8,36 @@
 
   let { id, still = false }: { id: string; still?: boolean } = $props();
 
-  let canvas = $state<HTMLCanvasElement>();
+  let stillCanvas = $state<HTMLCanvasElement>();
+  let movingCanvas = $state<HTMLCanvasElement>();
   let width = $state(0);
   let height = $state(0);
+  let shift = $state(0);
   let focused = $state(document.hasFocus());
+  let colors = { ink: "", accent: "" };
 
   const scene = $derived<Scene | null>(width && height ? (scenes[id]?.(width, height) ?? null) : null);
 
-  function draw() {
-    // `willReadFrequently` keeps the canvas off the graphics card: a small, slow
-    // picture like this isn't worth a layer of its own under the whole week.
-    const context = canvas?.getContext("2d", { willReadFrequently: true });
-    if (!canvas || !context || !scene) return;
+  /** An empty canvas of this many box widths, sharp on every screen. */
+  function blank(canvas: HTMLCanvasElement, wide: number): CanvasRenderingContext2D | null {
     const sharpness = window.devicePixelRatio;
-    canvas.width = Math.round(width * sharpness);
+    canvas.width = Math.round(width * wide * sharpness);
     canvas.height = Math.round(height * sharpness);
-    context.scale(sharpness, sharpness);
-    const style = getComputedStyle(canvas);
-    scene.draw(context, style.getPropertyValue("--text"), style.getPropertyValue("--control"));
+    const context = canvas.getContext("2d");
+    context?.scale(sharpness, sharpness);
+    return context;
   }
 
-  // The first picture, and a new one in the colors of another theme.
+  // Both pictures, and again in the colors of another theme.
   $effect(() => {
     void look.theme;
-    draw();
+    if (!scene || !stillCanvas || !movingCanvas) return;
+    const style = getComputedStyle(stillCanvas);
+    colors = { ink: style.getPropertyValue("--text"), accent: style.getPropertyValue("--control") };
+    const back = blank(stillCanvas, 1);
+    const front = blank(movingCanvas, scene.wide);
+    if (back) scene.drawStill(back, colors.ink, colors.accent);
+    if (front) scene.drawMoving(front, colors.ink, colors.accent);
   });
 
   $effect(() => {
@@ -39,8 +45,13 @@
     const moving = scene;
     return play(
       () => {
-        moving.step();
-        draw();
+        const next = moving.step();
+        const context = movingCanvas?.getContext("2d");
+        if (next !== null) shift = next;
+        else if (context) {
+          context.clearRect(0, 0, width, height);
+          moving.drawMoving(context, colors.ink, colors.accent);
+        }
         return moving.ms;
       },
       () => {},
@@ -52,7 +63,10 @@
 
 {#if scenes[id]}
   <div class="background" bind:clientWidth={width} bind:clientHeight={height} aria-hidden="true">
-    <canvas bind:this={canvas}></canvas>
+    <div class="picture"><canvas bind:this={stillCanvas} style:width="{width}px"></canvas></div>
+    <div class="picture" style:transform="translateX({-shift}px)">
+      <canvas bind:this={movingCanvas} style:width="{width * (scene?.wide ?? 1)}px"></canvas>
+    </div>
   </div>
 {/if}
 
@@ -65,9 +79,14 @@
     pointer-events: none;
   }
 
+  .picture {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
+  }
+
   canvas {
     display: block;
-    width: 100%;
     height: 100%;
   }
 </style>

@@ -654,5 +654,6 @@
   "shop.item.sketch.name": "Hand-drawn",
   "shop.item.sketch.desc": "Lines that aren't quite straight.",
   "shop.item.glow.name": "Neon glow",
-  "shop.item.glow.desc": "Light around every block."
+  "shop.item.glow.desc": "Light around every block.",
+  "card.hours": "{time} h"
 }

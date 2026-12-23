@@ -119,7 +119,7 @@
     gap: 14px;
     padding: 10px var(--space-3);
     border-radius: var(--radius-md);
-    transition: background-color var(--duration-micro) var(--ease-out);
+    transition: background-color var(--duration-hover) var(--ease-out);
   }
 
   .row:hover {
@@ -138,7 +138,7 @@
     background: transparent;
     cursor: pointer;
     transition:
-      background-color var(--duration-micro) var(--ease-out),
+      background-color var(--duration-hover) var(--ease-out),
       transform var(--duration-micro) var(--ease-out);
   }
 
@@ -243,7 +243,7 @@
     width: 28px;
     margin-left: -6px;
     opacity: 0;
-    transition: opacity var(--duration-micro) var(--ease-out);
+    transition: opacity var(--duration-hover) var(--ease-out);
   }
 
   .row:hover .tools,

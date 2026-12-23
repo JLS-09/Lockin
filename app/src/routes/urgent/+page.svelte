@@ -323,7 +323,7 @@
     font-size: var(--text-base);
     font-weight: var(--weight-medium);
     cursor: pointer;
-    transition: background-color var(--duration-micro) var(--ease-out);
+    transition: background-color var(--duration-hover) var(--ease-out);
   }
 
   .tab:hover {

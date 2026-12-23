@@ -334,6 +334,7 @@
     text-align: left;
     cursor: pointer;
     transition: transform var(--duration-micro) var(--ease-out);
+    will-change: transform;
   }
 
   .item:hover {

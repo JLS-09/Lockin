@@ -168,8 +168,8 @@
     white-space: nowrap;
     cursor: pointer;
     transition:
-      background-color var(--duration-micro) var(--ease-out),
-      color var(--duration-micro) var(--ease-out);
+      background-color var(--duration-hover) var(--ease-out),
+      color var(--duration-hover) var(--ease-out);
   }
 
   .repeat:hover {

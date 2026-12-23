@@ -462,7 +462,7 @@
     color: var(--text-muted);
     cursor: pointer;
     opacity: 0;
-    transition: opacity var(--duration-micro) var(--ease-out);
+    transition: opacity var(--duration-hover) var(--ease-out);
   }
 
   .profile:hover .tool,
@@ -527,7 +527,7 @@
     background: transparent;
     color: var(--text-muted);
     cursor: pointer;
-    transition: color var(--duration-micro) var(--ease-out);
+    transition: color var(--duration-hover) var(--ease-out);
   }
 
   .chip.add:hover {

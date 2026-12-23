@@ -54,7 +54,7 @@ select {
   font-weight: var(--weight-medium);
   cursor: pointer;
   transition:
-    background-color var(--duration-micro) var(--ease-out),
+    background-color var(--duration-hover) var(--ease-out),
     transform var(--duration-micro) var(--ease-out);
 }
 
@@ -193,7 +193,7 @@ input[type="checkbox"]:checked::after {
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
   cursor: pointer;
-  transition: background-color var(--duration-micro) var(--ease-out);
+  transition: background-color var(--duration-hover) var(--ease-out);
 }
 
 .tab:hover {

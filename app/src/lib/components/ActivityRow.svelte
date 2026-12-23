@@ -119,7 +119,7 @@
     display: flex;
     align-items: center;
     border-radius: var(--radius);
-    transition: background-color var(--duration-micro) var(--ease-out);
+    transition: background-color var(--duration-hover) var(--ease-out);
   }
 
   .row:hover {
@@ -217,7 +217,7 @@
     gap: 2px;
     padding-right: 6px;
     opacity: 0;
-    transition: opacity var(--duration-micro) var(--ease-out);
+    transition: opacity var(--duration-hover) var(--ease-out);
   }
 
   .row:hover .tools,

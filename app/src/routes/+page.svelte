@@ -107,7 +107,7 @@
   // A session that starts or ends while the page is open: reload the sessions,
   // so its block shows "Live", and afterwards "Done".
   $effect(() => {
-    void live.current?.session.id; // runs again when the running session changes
+    void live.sessionId; // runs again when the running session changes
     untrack(() => data.loadSessions());
   });
 
@@ -261,7 +261,7 @@
 
   /** A click on a session: change a planned one, follow the running one. */
   function openSession(session: StudySession) {
-    if (live.current?.session.id === session.id) goto("/session");
+    if (live.sessionId === session.id) goto("/session");
     else if (isEditable(session, new Date())) sessionDialog?.openEdit(session);
   }
 
@@ -443,7 +443,7 @@
   <div class="content">
     <section class="calendar" aria-label={t("week.calendar")}>
       <!-- Never moves while you study. -->
-      <Background id={look.background} still={live.current?.state.phase === "working"} />
+      <Background id={look.background} still={live.phase === "working"} />
       <div class="scroller">
         {#if !week || !layout}
           <p class="empty">{t("week.loading")}</p>
