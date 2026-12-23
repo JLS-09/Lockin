@@ -26,6 +26,9 @@
     columnForDate,
     freeSpot,
     rowForTime,
+    type DayColumn,
+    type PlacedBlock,
+    type PlacedSession,
     type Spot,
     type WeekLayout,
   } from "$lib/week/layout";
@@ -130,6 +133,32 @@
     return due.getHours() === 23 && due.getMinutes() === 59 ? null : formatTime(due);
   }
 
+  // Equal days, unless some overlap: those get wider, and the empty ones narrower.
+  const crowded = $derived(layout.days.some((day) => day.width > 1));
+  const widthOf = (day: DayColumn) => (crowded ? day.width : 1);
+  const columns = $derived(layout.days.map((day) => `minmax(0, ${widthOf(day)}fr)`).join(" "));
+  /** Narrower than this, the grid scrolls sideways. */
+  const minWidth = $derived(52 + layout.days.reduce((sum, day) => sum + widthOf(day) * 90, 0));
+
+  // The overlapping block under the mouse (or with the focus): a card beside it
+  // shows all of its text, which doesn't fit in its lane.
+  type Shown = { kind: "class"; placed: PlacedBlock } | { kind: "session"; placed: PlacedSession };
+  let shown = $state<Shown | null>(null);
+
+  function show(next: Shown) {
+    shown = next.placed.lanes > 1 ? next : null;
+  }
+
+  /** A block's text as a tooltip, unless it has that card already. */
+  function tip(placed: { lanes: number }, text: string): string | undefined {
+    return placed.lanes > 1 ? undefined : text;
+  }
+
+  /** The card goes beside the day: to the right, or to the left for the last days. */
+  function cardColumns(column: number): string {
+    return column - 1 <= layout.days.length - 2 ? `${column + 1} / span 2` : `${column - 2} / span 2`;
+  }
+
   const slotsPerHour = 60 / SLOT_MINUTES;
   const hours = $derived(
     Array.from({ length: layout.lastHour - layout.firstHour }, (_, i) => layout.firstHour + i),
@@ -163,13 +192,14 @@
   function spotAt(event: MouseEvent): Spot | null {
     const grid = event.currentTarget as HTMLElement;
     if ((event.target as Element).closest(".blk, .day, .hour")) return null;
-    const first = grid.querySelector(".day")?.getBoundingClientRect();
-    if (!first) return null;
-    const box = grid.getBoundingClientRect();
-    const day = layout.days[Math.floor((event.clientX - first.left) / first.width)];
-    const hourHeight = (box.bottom - first.bottom) / hours.length;
-    const minutes = (layout.firstHour + (event.clientY - first.bottom) / hourHeight) * 60;
-    if (!day || event.clientX < first.left || event.clientY < first.bottom) return null;
+    const headers = [...grid.querySelectorAll(".day")].map((x) => x.getBoundingClientRect());
+    const index = headers.findIndex((x) => x.left <= event.clientX && event.clientX < x.right);
+    if (index === -1) return null;
+    const day = layout.days[index];
+    const top = headers[index].bottom;
+    const hourHeight = (grid.getBoundingClientRect().bottom - top) / hours.length;
+    const minutes = (layout.firstHour + (event.clientY - top) / hourHeight) * 60;
+    if (event.clientY < top) return null;
     return freeSpot(layout, day, minutes, new Date());
   }
 
@@ -178,12 +208,27 @@
     if (found) onPlan(found);
   }
 
+  /** "10:15–12:30" */
+  function classTimes(block: ClassBlock): string {
+    return `${formatTime(new Date(block.startAt))}–${formatTime(new Date(block.endAt))}`;
+  }
+
   /** "Fri 13:00" */
   function dayAndTime(text: string): string {
     const date = new Date(text);
     return `${formatDate(date, { weekday: "short" })} ${formatTime(date)}`;
   }
 </script>
+
+<!-- "HOC · 13:30–15:00", in pieces that wrap or go away in a narrow lane. -->
+{#snippet when(line: string, kind: string | null, placed: PlacedBlock)}
+  {@const block = placed.block}
+  <span class="line" title={tip(placed, line)}>
+    {#if kind}<span class="kind">{kind}</span><span class="separator">{" · "}</span>{/if}<span class="times"
+      >{formatTime(new Date(block.startAt))}<span class="end">–{formatTime(new Date(block.endAt))}</span></span
+    >
+  </span>
+{/snippet}
 
 <!-- For the mouse only: with the keyboard, N plans a session on any day and time. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -194,7 +239,8 @@
   onpointerleave={() => (spot = null)}
   onclick={planHere}
   style:--chip-rows={chipRows}
-  style:grid-template-columns="var(--hour-column) repeat({layout.days.length}, minmax(0, 1fr))"
+  style:grid-template-columns="var(--hour-column) {columns}"
+  style:min-width="{minWidth}px"
   style:grid-template-rows="var(--header-height) repeat({layout.slots}, calc(var(--hour-height) / {slotsPerHour}))"
 >
   {#if todayColumn !== null}
@@ -242,9 +288,9 @@
     {@const course = block.courseId ? courses.get(block.courseId) : undefined}
     {@const name = course?.name ?? block.title}
     {@const kind = kindLabel(block.kind)}
-    {@const times = `${formatTime(new Date(block.startAt))}–${formatTime(new Date(block.endAt))}`}
+    {@const times = classTimes(block)}
     {@const selected = block.id === selectedId}
-    {@const position = `grid-column: ${placed.column}; grid-row: ${placed.rowStart} / ${placed.rowEnd}; --lane: ${placed.lane}; --lanes: ${placed.lanes}; --course: ${course?.color ?? "var(--text-faint)"}`}
+    {@const position = `grid-column: ${placed.column}; grid-row: ${placed.rowStart} / ${placed.rowEnd}; --lane: ${placed.lane}; --lanes: ${placed.lanes}; --span: ${placed.span}; --course: ${course?.color ?? "var(--text-faint)"}`}
 
     {#if isIgnored(block)}
       {@const rule = ignoringRule(block, rules)}
@@ -261,14 +307,18 @@
         tabindex="0"
         aria-pressed={selected}
         onclick={() => onSelect(block)}
+        onpointerenter={() => show({ kind: "class", placed })}
+        onpointerleave={() => (shown = null)}
+        onfocus={() => show({ kind: "class", placed })}
+        onblur={() => (shown = null)}
         onkeydown={(e) => onBlockKeydown(e, block)}
       >
         <div class="blk-title">
-          <span class="ellipsis" title={name}>{name}</span>
+          <span class="ellipsis" title={tip(placed, name)}>{name}</span>
           <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A9 9 0 0 1 21 12a10 10 0 0 1-2.3 3M6.6 6.6A10 10 0 0 0 3 12c2 4 5.5 6 9 6 1.6 0 3.1-.4 4.4-1.1" /></svg>
         </div>
-        <span title={times}>{times}</span>
-        <span title={reason}>{reason}</span>
+        <span title={tip(placed, times)}>{times}</span>
+        <span title={tip(placed, reason)}>{reason}</span>
         <button
           class="btn btn-small"
           onclick={(e) => {
@@ -290,13 +340,17 @@
         tabindex="0"
         aria-pressed={selected}
         onclick={() => onSelect(block)}
+        onpointerenter={() => show({ kind: "class", placed })}
+        onpointerleave={() => (shown = null)}
+        onfocus={() => show({ kind: "class", placed })}
+        onblur={() => (shown = null)}
         onkeydown={(e) => onBlockKeydown(e, block)}
       >
         <div class="blk-title">
-          <span class="name"><span class="dot" aria-hidden="true"></span><s class="ellipsis" title={name}>{name}</s></span>
+          <span class="name"><span class="dot" aria-hidden="true"></span><s class="ellipsis" title={tip(placed, name)}>{name}</s></span>
           <span class="cancelled-label">{t("block.cancelled")}</span>
         </div>
-        <span title={line}>{line}</span>
+        {@render when(line, kind, placed)}
       </div>
     {:else}
       {@const progress = blockProgress(block, activities, now)}
@@ -315,20 +369,24 @@
         tabindex="0"
         aria-pressed={selected}
         onclick={() => onSelect(block)}
+        onpointerenter={() => show({ kind: "class", placed })}
+        onpointerleave={() => (shown = null)}
+        onfocus={() => show({ kind: "class", placed })}
+        onblur={() => (shown = null)}
         onkeydown={(e) => onBlockKeydown(e, block)}
       >
         <div class="blk-title">
-          <span class="name"><span class="dot" aria-hidden="true"></span><span class="ellipsis" title={name}>{name}</span></span>
+          <span class="name"><span class="dot" aria-hidden="true"></span><span class="ellipsis" title={tip(placed, name)}>{name}</span></span>
           {#if progress.status}<StatusIcon status={progress.status} />{/if}
         </div>
-        <span title={line}>{line}</span>
+        {@render when(line, kind, placed)}
         {#if showCount}
-          <span title={count}>{count}</span>
+          <span title={tip(placed, count)}>{count}</span>
         {:else if block.location}
-          <span title={block.location}>{block.location}</span>
+          <span class="place" title={tip(placed, block.location)}>{block.location}</span>
         {/if}
         {#if block.status === "moved"}
-          <span class="moved" title={movedText}>
+          <span class="moved" title={tip(placed, movedText)}>
             <svg class="icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
             <span class="ellipsis">{movedText}</span>
           </span>
@@ -342,7 +400,7 @@
     {@const status = sessionStatus(session)}
     {@const times = sessionLine(session)}
     {@const about = sessionAbout(session, courses)}
-    {@const position = `grid-column: ${placed.column}; grid-row: ${placed.rowStart} / ${placed.rowEnd}; --lane: ${placed.lane}; --lanes: ${placed.lanes}`}
+    {@const position = `grid-column: ${placed.column}; grid-row: ${placed.rowStart} / ${placed.rowEnd}; --lane: ${placed.lane}; --lanes: ${placed.lanes}; --span: ${placed.span}`}
     <div
       class="blk session {status} {frame}"
       class:tall={isTall(placed)}
@@ -350,6 +408,10 @@
       role="button"
       tabindex="0"
       onclick={() => onOpenSession(session)}
+      onpointerenter={() => show({ kind: "session", placed })}
+      onpointerleave={() => (shown = null)}
+      onfocus={() => show({ kind: "session", placed })}
+      onblur={() => (shown = null)}
       onkeydown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
@@ -374,18 +436,55 @@
           <StatusIcon status="planned" />
         {/if}
       </div>
-      <span class="session-times" title={times}>{times}</span>
-      {#if about}<span title={about}>{about}</span>{/if}
+      <span class="session-times" title={tip(placed, times)}>{times}</span>
+      {#if about}<span title={tip(placed, about)}>{about}</span>{/if}
       {#if status === "running"}
         <span>{t("live.left", { time: hoursText(live.secondsLeft + 59) })}</span>
       {/if}
     </div>
   {/each}
 
+  {#if shown}
+    {@const { rowStart, rowEnd, column } = shown.placed}
+    {@const late = rowStart > layout.slots * 0.75}
+    <div
+      class="details"
+      class:left={column - 1 > layout.days.length - 2}
+      class:late
+      style="grid-column: {cardColumns(column)}; grid-row: {late ? `2 / ${rowEnd}` : `${rowStart} / -1`}"
+      aria-hidden="true"
+    >
+      {#if shown.kind === "class"}
+        {@const block = shown.placed.block}
+        {@const course = block.courseId ? courses.get(block.courseId) : undefined}
+        {@const progress = blockProgress(block, activities, now)}
+        <span class="details-title" style:--course={course?.color ?? "var(--text-faint)"}>
+          <span class="dot"></span>{course?.name ?? block.title}
+        </span>
+        <span>{[kindLabel(block.kind), classTimes(block)].filter(Boolean).join(" · ")}</span>
+        {#if block.location}<span>{block.location}</span>{/if}
+        {#if block.status === "cancelled"}<span class="cancelled-label">{t("block.cancelled")}</span>{/if}
+        {#if block.status === "moved" && block.movedFrom}
+          <span>{t("block.movedFrom", { from: dayAndTime(block.movedFrom) })}</span>
+        {/if}
+        {#if progress.total > 0}
+          <span>{tn("block.activities", progress.total, { done: progress.done, total: progress.total })}</span>
+        {/if}
+      {:else}
+        {@const session = shown.placed.session}
+        {@const about = sessionAbout(session, courses)}
+        <span class="details-title">{t("session.untitled")}</span>
+        <span>{sessionLine(session)}</span>
+        {#if about}<span>{about}</span>{/if}
+      {/if}
+    </div>
+  {/if}
+
   {#if spot}
     <div
       class="blk session spot {frame}"
-      style="grid-column: {spot.column}; grid-row: {spot.rowStart} / {spot.rowEnd}; --lane: 0; --lanes: 1"
+      class:tall={isTall(spot)}
+      style="grid-column: {spot.column}; grid-row: {spot.rowStart} / {spot.rowEnd}; --lane: 0; --lanes: 1; --span: 1"
       aria-hidden="true"
     >
       <div class="blk-title">
@@ -412,7 +511,6 @@
     --hour-height: 52px;
 
     display: grid;
-    min-width: 720px;
     /* A line every hour, starting under the header row. */
     background-image: repeating-linear-gradient(
       to bottom,
@@ -535,8 +633,9 @@
   }
 
   .blk {
+    container-type: inline-size;
     /* Overlapping blocks share the day column: each gets 1/lanes of it. */
-    width: calc((100% - 8px) / var(--lanes));
+    width: calc((100% - 8px) * var(--span) / var(--lanes) - 2px);
     margin: 2px 4px 2px calc(4px + (100% - 8px) * var(--lane) / var(--lanes));
     padding: 6px 8px;
     border-radius: var(--radius);
@@ -600,6 +699,85 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+
+  /* In a narrow lane the text gets the room: no dot (the block has the color
+     already), and the kind and the times can take two lines instead of being cut off. */
+  @container (max-width: 110px) {
+    .name .dot,
+    .name .lock {
+      display: none;
+    }
+
+    .blk > .line {
+      white-space: normal;
+    }
+
+    .line .separator {
+      display: none;
+    }
+
+    .kind,
+    .times {
+      display: inline-block;
+      white-space: nowrap;
+    }
+
+    .kind {
+      margin-right: 4px;
+    }
+  }
+
+  /* Narrower still: only when it starts (the block shows how long it takes), and
+     more lines for the name. The room is on the card beside it. */
+  @container (max-width: 66px) {
+    .line .end,
+    .place {
+      display: none;
+    }
+
+    .tall .name .ellipsis {
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+    }
+  }
+
+  /* All of an overlapping block's text, beside its day. */
+  .details {
+    align-self: start;
+    justify-self: start;
+    z-index: 4;
+    width: max-content;
+    max-width: 260px;
+    margin: 2px 6px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-dashed);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+    pointer-events: none;
+  }
+
+  /* Near the end of the day it grows upwards. */
+  .details.late {
+    align-self: end;
+  }
+
+  .details.left {
+    justify-self: end;
+  }
+
+  .details-title {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: var(--text-base);
+    font-weight: var(--weight-bold);
+    color: var(--text);
   }
 
   .tall .blk-title {
@@ -710,7 +888,8 @@
     pointer-events: none;
   }
 
-  .spot .session-times {
+  .blk.spot .session-times {
+    white-space: normal;
     color: var(--text);
     font-variant-numeric: tabular-nums;
   }

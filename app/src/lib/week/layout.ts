@@ -19,6 +19,8 @@ export interface DayColumn {
   date: Date;
   /** Grid column, counted from 1; column 1 holds the hour labels. */
   column: number;
+  /** Its width compared to the other days: a day where classes overlap is wider. */
+  width: number;
 }
 
 export interface PlacedBlock {
@@ -26,9 +28,11 @@ export interface PlacedBlock {
   column: number;
   rowStart: number;
   rowEnd: number;
-  /** Overlapping blocks sit side by side: this one is lane `lane` of `lanes`. */
+  /** Overlapping blocks sit side by side: this one is lane `lane` of `lanes`,
+   *  and `span` lanes wide when the ones beside it are free. */
   lane: number;
   lanes: number;
+  span: number;
 }
 
 /** A study session in the grid; it shares the lanes with the classes it overlaps. */
@@ -39,6 +43,7 @@ export interface PlacedSession {
   rowEnd: number;
   lane: number;
   lanes: number;
+  span: number;
 }
 
 /** What the lanes need of a block or a session. */
@@ -47,6 +52,7 @@ interface Placed {
   rowEnd: number;
   lane: number;
   lanes: number;
+  span: number;
 }
 
 export interface WeekLayout {
@@ -72,7 +78,8 @@ function rowFor(minutes: number, firstHour: number): number {
  * Give overlapping blocks of one day their own lane.
  * Blocks that overlap (directly or through others) form a group; every block
  * takes the first lane that is free at its start, and all blocks of a group
- * share the group's number of lanes, so they get the same width.
+ * share the group's number of lanes. A block with nothing beside it takes the
+ * lanes on its right too.
  */
 function assignLanes(blocks: Placed[]) {
   const sorted = [...blocks].sort((a, b) => a.rowStart - b.rowStart || b.rowEnd - a.rowEnd);
@@ -81,7 +88,14 @@ function assignLanes(blocks: Placed[]) {
   let groupEnd = 0;
 
   const closeGroup = () => {
-    for (const placed of group) placed.lanes = laneEnds.length;
+    for (const placed of group) {
+      placed.lanes = laneEnds.length;
+      // Wider, up to the first lane with something at the same time.
+      const right = group
+        .filter((x) => x.lane > placed.lane && x.rowStart < placed.rowEnd && placed.rowStart < x.rowEnd)
+        .map((x) => x.lane);
+      placed.span = Math.min(laneEnds.length, ...right) - placed.lane;
+    }
     group = [];
     laneEnds = [];
   };
@@ -101,6 +115,13 @@ function assignLanes(blocks: Placed[]) {
   closeGroup();
 }
 
+/** A day with overlapping blocks gets more room, an empty one a bit less. */
+function dayWidth(blocks: Placed[]): number {
+  if (blocks.length === 0) return 0.7;
+  const lanes = Math.max(...blocks.map((b) => b.lanes));
+  return Math.min(1 + (lanes - 1) * 0.65, 2.3);
+}
+
 /** Lay out the week that starts on `monday`: its classes and its study sessions. */
 export function layoutWeek(
   monday: Date,
@@ -108,7 +129,7 @@ export function layoutWeek(
   sessions: StudySession[] = [],
 ): WeekLayout {
   // The whole week: the weekend is for study sessions too.
-  const days = Array.from({ length: 7 }, (_, i) => ({ date: addDays(monday, i), column: i + 2 }));
+  const days = Array.from({ length: 7 }, (_, i) => ({ date: addDays(monday, i), column: i + 2, width: 1 }));
   const timed = [...blocks, ...sessions];
 
   // Widen the hours to fit the earliest start and the latest end.
@@ -135,7 +156,7 @@ export function layoutWeek(
     const rowStart = rowFor(minutesOfDay(start), firstHour);
     // At least one row high, so even a zero-length block stays visible.
     const rowEnd = Math.max(rowFor(endMinutes, firstHour), rowStart + 1);
-    return { column, rowStart, rowEnd, lane: 0, lanes: 1 };
+    return { column, rowStart, rowEnd, lane: 0, lanes: 1, span: 1 };
   };
 
   const placed: PlacedBlock[] = [];
@@ -150,10 +171,9 @@ export function layoutWeek(
   }
 
   for (const day of days) {
-    assignLanes([
-      ...placed.filter((p) => p.column === day.column),
-      ...placedSessions.filter((p) => p.column === day.column),
-    ]);
+    const own = [...placed, ...placedSessions].filter((p) => p.column === day.column);
+    assignLanes(own);
+    day.width = dayWidth(own);
   }
 
   return { days, firstHour, lastHour, slots, blocks: placed, sessions: placedSessions };
