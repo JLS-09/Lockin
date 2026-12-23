@@ -7,6 +7,11 @@
 //! removed, and it can't be deleted: a running session can't be loosened.
 //! Matching apps to processes is in `apps.rs`; closing them in the daemon.
 //! Websites are blocked through /etc/hosts by lockin-helper (`lockin_helper::hosts`).
+//!
+//! Profiles aren't synced: apps differ per computer and per system. Sessions are,
+//! with the id of their profile, which is made from its name (`profile_id_for`).
+//! So a session planned with "Strict" blocks with the "Strict" of the computer
+//! it runs on, and with nothing on one that has no profile of that name.
 
 use anyhow::{Result, bail};
 use chrono::{DateTime, Utc};
@@ -162,17 +167,35 @@ async fn check_unique(pool: &SqlitePool, name: &str, except: &str) -> Result<()>
     Ok(())
 }
 
+/// The id of the profile with this name, the same on every computer (see `ids.rs`).
+fn profile_id_for(name: &str) -> String {
+    stable_id("profile", &name.to_lowercase())
+}
+
 /// Make a new, empty profile. Returns its id.
 pub async fn add_profile(pool: &SqlitePool, name: &str) -> Result<String> {
     let name = clean_name(name)?;
     check_unique(pool, &name, "").await?;
-    let id = new_id();
-    sqlx::query("INSERT INTO block_profile (id, name, updated_at) VALUES (?, ?, ?)")
+    let mut id = profile_id_for(&name);
+    let holder: Option<bool> = sqlx::query_scalar("SELECT deleted FROM block_profile WHERE id = ?")
         .bind(&id)
-        .bind(&name)
-        .bind(now_text())
-        .execute(pool)
+        .fetch_optional(pool)
         .await?;
+    // A renamed profile still has the id of its old name until the database
+    // opens again (`make_ids_stable`), which then gives both the right one.
+    if holder == Some(false) {
+        id = new_id();
+    }
+    sqlx::query(
+        "INSERT INTO block_profile (id, name, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT (id) DO UPDATE SET deleted = 0, name = excluded.name,
+             updated_at = excluded.updated_at",
+    )
+    .bind(&id)
+    .bind(&name)
+    .bind(now_text())
+    .execute(pool)
+    .await?;
     Ok(id)
 }
 
@@ -188,32 +211,27 @@ pub async fn rename_profile(pool: &SqlitePool, profile_id: &str, name: &str) -> 
     Ok(())
 }
 
-/// Delete a profile. Planned sessions that used it block nothing from now on;
-/// returns how many. Past sessions keep it, for the statistics.
+/// Delete a profile. Planned sessions that used it block nothing on this computer
+/// from now on; returns how many. They do keep its id: another computer can have
+/// a profile of that name, and so can this one again.
 pub async fn remove_profile(pool: &SqlitePool, profile_id: &str) -> Result<u32> {
     check_not_in_use(pool, profile_id).await?;
+    let used_by = planned_sessions_using(pool, profile_id).await?;
     let mut transaction = pool.begin().await?;
-    let unassigned = sqlx::query(
-        "UPDATE study_session SET profile_id = NULL, updated_at = ?
-         WHERE profile_id = ? AND status = 'planned' AND deleted = 0",
-    )
-    .bind(now_text())
-    .bind(profile_id)
-    .execute(&mut *transaction)
-    .await?
-    .rows_affected();
-    sqlx::query("UPDATE session_series SET profile_id = NULL, updated_at = ? WHERE profile_id = ?")
-        .bind(now_text())
-        .bind(profile_id)
-        .execute(&mut *transaction)
-        .await?;
-    sqlx::query("UPDATE block_profile SET deleted = 1, updated_at = ? WHERE id = ?")
-        .bind(now_text())
-        .bind(profile_id)
-        .execute(&mut *transaction)
-        .await?;
+    // Its apps and websites too, so a new profile of this name starts empty.
+    for sql in [
+        "UPDATE block_app SET deleted = 1, updated_at = ? WHERE profile_id = ?",
+        "UPDATE block_site SET deleted = 1, updated_at = ? WHERE profile_id = ?",
+        "UPDATE block_profile SET deleted = 1, updated_at = ? WHERE id = ?",
+    ] {
+        sqlx::query(sql)
+            .bind(now_text())
+            .bind(profile_id)
+            .execute(&mut *transaction)
+            .await?;
+    }
     transaction.commit().await?;
-    Ok(unassigned as u32)
+    Ok(used_by)
 }
 
 /// How many planned sessions use a profile (for "Delete? 4 planned sessions use it").

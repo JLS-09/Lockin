@@ -107,12 +107,9 @@ export function layoutWeek(
   blocks: ClassBlock[],
   sessions: StudySession[] = [],
 ): WeekLayout {
-  // Monday to Friday always; Saturday and Sunday only when they have classes or sessions.
-  const dates = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  // The whole week: the weekend is for study sessions too.
+  const days = Array.from({ length: 7 }, (_, i) => ({ date: addDays(monday, i), column: i + 2 }));
   const timed = [...blocks, ...sessions];
-  const busyDays = new Set(timed.map((b) => isoDate(new Date(b.startAt))));
-  const shown = dates.filter((d, i) => i < 5 || busyDays.has(isoDate(d)));
-  const days = shown.map((date, i) => ({ date, column: i + 2 }));
 
   // Widen the hours to fit the earliest start and the latest end.
   let firstHour = DEFAULT_FIRST_HOUR;

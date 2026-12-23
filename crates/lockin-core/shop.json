@@ -4,6 +4,11 @@
   { "id": "retro", "kind": "theme", "price": 900, "unlock": null },
   { "id": "pastel", "kind": "theme", "price": 1200, "unlock": null },
   { "id": "paper", "kind": "theme", "price": 600, "unlock": null },
+  { "id": "book", "kind": "theme", "price": 800, "unlock": null },
+  { "id": "blackout", "kind": "theme", "price": 1000, "unlock": null },
+  { "id": "espresso", "kind": "theme", "price": 1200, "unlock": null },
+  { "id": "ocean", "kind": "theme", "price": 1400, "unlock": null },
+  { "id": "sunset", "kind": "theme", "price": 1800, "unlock": null },
   { "id": "evergreen", "kind": "theme", "price": 0, "unlock": "greenSemester" },
   { "id": "no-pet", "kind": "pet", "price": 0, "unlock": "start" },
   { "id": "cat", "kind": "pet", "price": 400, "unlock": null },
@@ -31,7 +36,15 @@
   { "id": "stars", "kind": "background", "price": 1400, "unlock": null },
   { "id": "rain", "kind": "background", "price": 1300, "unlock": null },
   { "id": "no-effect", "kind": "effect", "price": 0, "unlock": "start" },
+  { "id": "ripple", "kind": "effect", "price": 400, "unlock": null },
   { "id": "confetti", "kind": "effect", "price": 500, "unlock": null },
+  { "id": "sparkles", "kind": "effect", "price": 600, "unlock": null },
+  { "id": "hearts", "kind": "effect", "price": 800, "unlock": null },
+  { "id": "fireworks", "kind": "effect", "price": 1500, "unlock": null },
   { "id": "round", "kind": "border", "price": 0, "unlock": "start" },
-  { "id": "pixel", "kind": "border", "price": 700, "unlock": null }
+  { "id": "pixel", "kind": "border", "price": 700, "unlock": null },
+  { "id": "stitched", "kind": "border", "price": 500, "unlock": null },
+  { "id": "cut", "kind": "border", "price": 600, "unlock": null },
+  { "id": "sketch", "kind": "border", "price": 800, "unlock": null },
+  { "id": "glow", "kind": "border", "price": 1200, "unlock": null }
 ]

@@ -232,6 +232,7 @@
     <h2 class="panel-title" id="profiles-heading">{t("profiles.title")}</h2>
   </div>
   <p class="intro">{t("profiles.hint")}</p>
+  <p class="intro">{t("profiles.local")}</p>
   {#if live.daemon?.websitesProblem && profiles.some((p) => p.sites.length > 0)}
     <p class="setup" role="status" title={live.daemon.websitesProblem}>{t("profiles.websitesSetup")}</p>
   {/if}

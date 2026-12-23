@@ -180,9 +180,73 @@ async fn deleting_a_profile_frees_its_planned_sessions() {
     );
 
     assert_eq!(block::remove_profile(&pool, &strict).await.unwrap(), 1);
-    assert_eq!(session::get(&pool, &id).await.unwrap().profile_id, None);
+    // The session keeps saying "Strict": another computer can have one, and so
+    // can this one again, empty.
+    let kept = session::get(&pool, &id).await.unwrap().profile_id;
+    assert_eq!(kept.as_deref(), Some(strict.as_str()));
     assert!(block::profiles(&pool).await.unwrap().is_empty());
     assert_eq!(session::last_profile(&pool).await.unwrap(), None);
+    assert_eq!(block::add_profile(&pool, "strict").await.unwrap(), strict);
+    assert!(block::apps_of(&pool, &strict).await.unwrap().is_empty());
+}
+
+/// Profiles aren't synced, sessions are: one that was planned with "Strict" on
+/// another computer blocks with this computer's own "Strict".
+#[tokio::test]
+async fn a_session_uses_this_computers_profile_of_that_name() {
+    let other = database().await;
+    let strict = block::add_profile(&other, "Strict").await.unwrap();
+    assert!(!lockin_core::sync::TABLES.contains(&"block_profile"));
+
+    // The session arrives here, where there's no profile yet.
+    let pool = database().await;
+    let now = Utc::now();
+    let text = |time: chrono::DateTime<Utc>| time.format("%Y-%m-%dT%H:%M:%SZ").to_string();
+    let row = serde_json::json!({
+        "id": "from-the-other", "series_id": null, "course_id": null, "title": "Exercises",
+        "start_at": text(now + Duration::hours(1)),
+        "end_at": text(now + Duration::hours(2)),
+        "status": "planned", "profile_id": strict,
+        "updated_at": lockin_core::now_text(), "deleted": 0,
+    });
+    let mut connection = pool.acquire().await.unwrap();
+    sqlx::query("PRAGMA foreign_keys = OFF")
+        .execute(&mut *connection)
+        .await
+        .unwrap();
+    let applied = lockin_core::sync::apply_rows(&mut connection, "study_session", &[row], "key")
+        .await
+        .unwrap();
+    assert_eq!(applied.written, 1);
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut *connection)
+        .await
+        .unwrap();
+    drop(connection);
+
+    // It can be changed without a profile here, and keeps the other's.
+    let session = session::get(&pool, "from-the-other").await.unwrap();
+    let details = SessionDetails {
+        title: Some("Other title".into()),
+        profile_id: session.profile_id.clone(),
+        ..Default::default()
+    };
+    let (start, end) = (now + Duration::hours(3), now + Duration::hours(4));
+    session::update(&pool, "from-the-other", &details, start, end, now)
+        .await
+        .unwrap();
+
+    // With a "Strict" of its own, this computer blocks with that one.
+    let own = block::add_profile(&pool, "Strict").await.unwrap();
+    block::add_program(&pool, &own, "steam").await.unwrap();
+    sqlx::query("UPDATE study_session SET status = 'running'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        block::running_profile(&pool).await.unwrap().as_deref(),
+        Some(own.as_str())
+    );
 }
 
 #[tokio::test]

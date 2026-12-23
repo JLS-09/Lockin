@@ -6,22 +6,24 @@
   import Pet from "$lib/components/Pet.svelte";
   import StatusIcon from "$lib/components/StatusIcon.svelte";
   import { t } from "$lib/i18n/index.svelte";
+  import { frameClass } from "$lib/shop/look.svelte";
 
   let {
     theme,
     pet,
     accessory,
     background,
-    pixel,
+    border,
   }: {
     theme: string;
     /** Its sprite sheet; null for none. */
     pet: string | null;
     accessory: string;
     background: string;
-    /** Pixel corners on the blocks. */
-    pixel: boolean;
+    border: string;
   } = $props();
+
+  const frame = $derived(frameClass(border));
 </script>
 
 <div class="preview" data-theme={theme}>
@@ -31,15 +33,15 @@
     <span class="button">+ {t("week.newSession")}</span>
   </div>
   <div class="blocks">
-    <div class="block" class:pixel-corners={pixel} style="--course: #3987e5">
+    <div class="block {frame}" style="--course: #3987e5">
       <span class="name"><span class="ellipsis">Databanken</span> <StatusIcon status="done" size={14} /></span>
       <span class="sub">HOC 08:30</span>
     </div>
-    <div class="block" class:pixel-corners={pixel} style="--course: #d55181">
+    <div class="block {frame}" style="--course: #d55181">
       <span class="name">BS <StatusIcon status="behind" size={14} /></span>
       <span class="sub">HOC 10:00</span>
     </div>
-    <div class="block session" class:pixel-corners={pixel}>
+    <div class="block session {frame}">
       <span class="name">{t("shop.previewStudy")}</span>
       <span class="sub">{t("shop.previewLeft", { time: "1:10" })}</span>
     </div>

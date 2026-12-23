@@ -470,7 +470,7 @@
             {#if profile}<span class="small">{profileCount(profile)}</span>{/if}
           </div>
           {#if !profile}
-            <p class="small">{t("blocked.noProfile")}</p>
+            <p class="small">{t(running.session.profileId ? "blocked.otherProfile" : "blocked.noProfile")}</p>
           {:else if blockedNames.length === 0}
             <p class="small">{t("blocked.emptyProfile", { name: profile.name })} <a href="/settings#profiles">{t("blocked.addApps")}</a></p>
           {:else}

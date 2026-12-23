@@ -274,25 +274,34 @@ pub async fn update(
     end: DateTime<Utc>,
     now: DateTime<Utc>,
 ) -> Result<()> {
-    check_editable(&get(pool, session_id).await?, now)?;
+    let before = get(pool, session_id).await?;
+    check_editable(&before, now)?;
     check_times(start, end, now)?;
     if let Some(other) = overlapping(pool, start, end, Some(session_id)).await? {
         bail!("This {}", overlap_message(&other));
     }
     sqlx::query(
         "UPDATE study_session
-         SET course_id = ?, title = ?, profile_id = ?, start_at = ?, end_at = ?, updated_at = ?
+         SET course_id = ?, title = ?, start_at = ?, end_at = ?, updated_at = ?
          WHERE id = ?",
     )
     .bind(&details.course_id)
     .bind(clean_title(details.title.as_deref()))
-    .bind(&details.profile_id)
     .bind(time_text(start))
     .bind(time_text(end))
     .bind(now_text())
     .bind(session_id)
     .execute(pool)
     .await?;
+    // On its own: SQLite refuses to write a profile this computer doesn't have,
+    // also when the session (planned on another one) had it already.
+    if details.profile_id != before.profile_id {
+        sqlx::query("UPDATE study_session SET profile_id = ? WHERE id = ?")
+            .bind(&details.profile_id)
+            .bind(session_id)
+            .execute(pool)
+            .await?;
+    }
     Ok(())
 }
 
@@ -305,6 +314,38 @@ pub async fn remove(pool: &SqlitePool, session_id: &str, now: DateTime<Utc>) -> 
         .bind(session_id)
         .execute(pool)
         .await?;
+    Ok(())
+}
+
+/// Remove any session but the running one as if it never was, with its log and its
+/// points: for sessions you made to try something out. Only from the command
+/// line, because it can also undo a missed session or a penalty. The rows are
+/// soft-deleted, so the sync removes them on your other computers too.
+pub async fn forget(pool: &SqlitePool, session_id: &str) -> Result<()> {
+    if get(pool, session_id).await?.status == "running" {
+        bail!("this study session is running: end it first");
+    }
+    let mut transaction = pool.begin().await?;
+    for (table, column) in [
+        ("study_session", "id"),
+        ("session_event", "session_id"),
+        ("app_closed", "session_id"),
+        ("points_ledger", "session_id"),
+    ] {
+        sqlx::query(&format!(
+            "UPDATE {table} SET deleted = 1, updated_at = ? WHERE {column} = ? AND deleted = 0"
+        ))
+        .bind(now_text())
+        .bind(session_id)
+        .execute(&mut *transaction)
+        .await?;
+    }
+    // Only on this computer, so there's nothing to sync.
+    sqlx::query("DELETE FROM session_watch WHERE session_id = ?")
+        .bind(session_id)
+        .execute(&mut *transaction)
+        .await?;
+    transaction.commit().await?;
     Ok(())
 }
 

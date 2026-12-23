@@ -463,7 +463,7 @@
                 onOpenDeadline={openDeadline}
                 onOpenSession={openSession}
                 onPlan={(spot) => sessionDialog?.openNew(spot.start, spot)}
-                pixel={look.pixelCorners}
+                border={look.border}
                 {profiles}
               />
             </div>

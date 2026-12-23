@@ -55,6 +55,33 @@ async fn an_hour_studied_is_sixty_points() {
     assert_eq!(lines[0].reason, "study");
 }
 
+/// A test session can be taken out again: its points, its log and its day of the streak.
+#[tokio::test]
+async fn a_forgotten_session_leaves_nothing() {
+    let pool = db::open_in_memory().await.unwrap();
+    let id = plan(&pool, 4, 13).await;
+    daemon(&pool, at(4, 13, 0), at(4, 13, 30)).await;
+    assert!(session::forget(&pool, &id).await.is_err(), "it's running");
+    daemon(&pool, at(4, 13, 30), at(4, 14, 1)).await;
+    assert_eq!(points::balance(&pool).await.unwrap(), 60);
+    assert_eq!(streak(&pool, at(4, 15, 0)).await.unwrap().days, 1);
+
+    session::forget(&pool, &id).await.unwrap();
+    assert_eq!(points::balance(&pool).await.unwrap(), 0);
+    assert_eq!(streak(&pool, at(4, 15, 0)).await.unwrap().days, 0);
+    let shown = session::between(&pool, at(1, 0, 0), at(30, 0, 0)).await;
+    assert!(shown.unwrap().is_empty());
+    // Soft-deleted, so the sync tells the other computers.
+    let rows: i64 = sqlx::query_scalar(
+        "SELECT (SELECT COUNT(*) FROM study_session WHERE deleted = 1)
+              + (SELECT COUNT(*) FROM session_event WHERE deleted = 0)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(rows, 1);
+}
+
 #[tokio::test]
 async fn half_minutes_are_not_rounded_up() {
     let pool = db::open_in_memory().await.unwrap();

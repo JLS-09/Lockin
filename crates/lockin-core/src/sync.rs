@@ -15,8 +15,11 @@
 //! never deleted, only soft-deleted (`deleted = 1`), so deletes sync like any
 //! other change.
 //!
-//! - Tables and columns: the 16 tables in `TABLES`, with the same columns as here
+//! - Tables and columns: the tables in `TABLES`, with the same columns as here
 //!   (supabase/migrations); `calendar_source.last_fetched_at` stays on each computer.
+//! - Block profiles stay on each computer: apps have other names and places on
+//!   another system. A session does say which profile it uses, by an id made from
+//!   the profile's name: "Strict" is each computer's own "Strict" (`block.rs`).
 //! - Feed links hold a personal key: they're encrypted with the account's feed key
 //!   (`account::feed_key`) before they leave the computer (`encrypt_url`).
 //! - A database belongs to one account: the first sync remembers it, and logging
@@ -46,9 +49,6 @@ pub const TABLES: &[&str] = &[
     "activity_template",
     "activity",
     "deadline",
-    "block_profile",
-    "block_app",
-    "block_site",
     "session_series",
     "study_session",
     "session_event",

@@ -6,6 +6,7 @@
   import "$lib/styles/tokens.css";
   import "$lib/styles/themes.css";
   import "$lib/styles/base.css";
+  import "$lib/styles/frames.css";
 
   import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
@@ -14,7 +15,7 @@
   import { api } from "$lib/api";
   import Pet from "$lib/components/Pet.svelte";
   import Sidebar from "$lib/components/Sidebar.svelte";
-  import { followInput } from "$lib/effects/confetti";
+  import { followInput } from "$lib/effects/effects";
   import { i18n } from "$lib/i18n/index.svelte";
   import { live } from "$lib/session/live.svelte";
   import { look } from "$lib/shop/look.svelte";
@@ -35,7 +36,7 @@
     page.url.pathname === "/session" && live.current?.state.phase === "working",
   );
 
-  // The confetti bursts where you checked something off.
+  // An effect plays where you checked something off.
   $effect(() => followInput());
 
   onMount(() => {

@@ -206,47 +206,6 @@ input[type="checkbox"]:checked::after {
   color: var(--text);
 }
 
-/* "Pixel corners" from the shop: a block with stepped corners and a pixel-art
-   border. A block that can have them says what it's filled with in `--fill` and
-   the color of its border in `--edge`; the border is the block itself, showing
-   around the ::before on top of it. */
-.pixel-corners {
-  --step: 3px;
-  --stairs: polygon(
-    0 calc(2 * var(--step)), var(--step) calc(2 * var(--step)), var(--step) var(--step),
-    calc(2 * var(--step)) var(--step), calc(2 * var(--step)) 0,
-    calc(100% - 2 * var(--step)) 0, calc(100% - 2 * var(--step)) var(--step),
-    calc(100% - var(--step)) var(--step), calc(100% - var(--step)) calc(2 * var(--step)),
-    100% calc(2 * var(--step)), 100% calc(100% - 2 * var(--step)),
-    calc(100% - var(--step)) calc(100% - 2 * var(--step)),
-    calc(100% - var(--step)) calc(100% - var(--step)),
-    calc(100% - 2 * var(--step)) calc(100% - var(--step)), calc(100% - 2 * var(--step)) 100%,
-    calc(2 * var(--step)) 100%, calc(2 * var(--step)) calc(100% - var(--step)),
-    var(--step) calc(100% - var(--step)), var(--step) calc(100% - 2 * var(--step)),
-    0 calc(100% - 2 * var(--step))
-  );
-
-  position: relative;
-  /* Keeps the ::before behind the block's text, but in front of its background. */
-  isolation: isolate;
-  clip-path: var(--stairs);
-}
-
-/* Three times the class: stronger than the block's own look in its component. */
-.pixel-corners.pixel-corners.pixel-corners {
-  background: var(--edge);
-  border-radius: 0;
-}
-
-.pixel-corners::before {
-  content: "";
-  position: absolute;
-  inset: 2px;
-  z-index: -1;
-  background: var(--fill);
-  clip-path: var(--stairs);
-}
-
 /* `--pulse` in tokens.css. Global names, so every component can use it. */
 @keyframes study-pulse {
   0%,

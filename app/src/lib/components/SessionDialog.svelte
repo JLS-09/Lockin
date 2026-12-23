@@ -208,6 +208,10 @@
       <span class="label">{t("sessionDialog.profile")}</span>
       <select bind:value={profileId}>
         <option value="">{t("sessionDialog.noProfile")}</option>
+        {#if editing?.profileId && !profiles.some((p) => p.id === editing?.profileId)}
+          <!-- Planned on another computer, with a profile of that one: it can stay. -->
+          <option value={editing.profileId}>{t("sessionDialog.otherProfile")}</option>
+        {/if}
         {#each profiles as profile (profile.id)}
           <option value={profile.id}>
             {profile.name} · {[...profile.apps.map((a) => a.name), ...profile.sites.map((s) => s.domain)].join(", ") ||

@@ -7,14 +7,14 @@
   import { untrack } from "svelte";
   import { api, type ShopItem, type ShopStatus } from "$lib/api";
   import Background from "$lib/components/Background.svelte";
+  import EffectPicture from "$lib/components/EffectPicture.svelte";
   import PetSprite from "$lib/components/PetSprite.svelte";
-  import StatusIcon from "$lib/components/StatusIcon.svelte";
   import ThemePreview from "$lib/components/ThemePreview.svelte";
-  import { confetti } from "$lib/effects/confetti";
+  import { effects, playEffect } from "$lib/effects/effects";
   import { formatNumber, t, type Key } from "$lib/i18n/index.svelte";
   import { live } from "$lib/session/live.svelte";
   import { COATS, sheetOf, type Anim } from "$lib/pets/pets";
-  import { look } from "$lib/shop/look.svelte";
+  import { frameClass, look } from "$lib/shop/look.svelte";
 
   interface Category {
     /** The kinds of items in this tab. */
@@ -53,16 +53,6 @@
     crown: { pet: "capybara", pose: "idle" },
     helmet: { pet: "redpanda", pose: "walk" },
   };
-
-  /** The confetti on its card: left, top, turn and color of each piece. */
-  const confettiPieces = [
-    [10, 14, 20, "--status-partial"],
-    [22, 32, -35, "--status-done"],
-    [30, 6, 60, "--status-behind"],
-    [62, 8, -20, "--control"],
-    [70, 34, 40, "--status-behind"],
-    [82, 18, -50, "--status-partial"],
-  ] as const;
 
   let shop = $state<ShopStatus | null>(null);
   let category = $state.raw(categories[0]);
@@ -108,10 +98,10 @@
 
   function pick(item: ShopItem) {
     selectedId = item.id;
-    if (item.id === "confetti" && preview) {
+    if (item.kind === "effect" && preview) {
       // On the first class of the preview, as if you just checked it off.
       const box = preview.getBoundingClientRect();
-      confetti(box.left + box.width * 0.28, box.top + 70);
+      playEffect(item.id, box.left + box.width * 0.28, box.top + 70);
     }
     notice = null;
     error = null;
@@ -198,15 +188,10 @@
               <span class="swatch scene" aria-hidden="true">
                 {#if item.kind === "background" && !item.id.startsWith("no-")}
                   <Background id={item.id} still />
-                {:else if item.id === "confetti"}
-                  <svg class="pieces" width="96" height="48" viewBox="0 0 96 48">
-                    {#each confettiPieces as [x, y, turn, color] (x)}
-                      <rect {x} {y} width="7" height="4.5" fill="var({color})" transform="rotate({turn} {x} {y})" />
-                    {/each}
-                  </svg>
-                  <StatusIcon status="done" size={18} />
+                {:else if effects[item.id]}
+                  <EffectPicture id={item.id} />
                 {:else if item.kind === "border"}
-                  <span class="corner-block" class:pixel-corners={item.id === "pixel"}></span>
+                  <span class="corner-block {frameClass(item.id)}"></span>
                 {:else}
                   {@render none()}
                 {/if}
@@ -242,7 +227,7 @@
             pet={selected.kind === "pet" ? sheetOf(selected.id, look.coat) : (look.pet ?? (selected.kind === "accessory" ? "cat" : null))}
             accessory={selected.kind === "accessory" ? selected.id : look.accessory}
             background={selected.kind === "background" ? selected.id : look.background}
-            pixel={selected.kind === "border" ? selected.id === "pixel" : look.pixelCorners}
+            border={selected.kind === "border" ? selected.id : look.border}
           />
         </div>
         {#if selected.id === "cat"}
@@ -401,10 +386,6 @@
     position: relative;
     align-items: center;
     justify-content: center;
-  }
-
-  .pieces {
-    position: absolute;
   }
 
   .corner-block {

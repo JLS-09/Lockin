@@ -52,9 +52,11 @@ const USAGE: &str = "usage: lockin-daemon <command>
                            [profile] is the name of a block profile
   plan-weekly <when> <end> [title] [course code] [profile]
                            the same, every week until the end of the semester
-  sessions                 list last week's and the coming study sessions
+  sessions [all]           list last week's and the coming study sessions, or all of them
   session-status           the running session (study time, break credit) or the next one
   remove-session <id>      remove a session that hasn't started yet
+  forget-session <id…>     remove past sessions too, with their log and points,
+                           on every computer (for sessions you made as a test)
   remove-following <id>    remove it and the later weeks of its repeat
   tick                     do once what the daemon will do every few seconds:
                            start, end or mark missed the sessions that are due
@@ -325,12 +327,23 @@ async fn main() -> Result<()> {
                 );
             }
         }
-        (Some("sessions"), _) => show_sessions(&pool).await?,
+        (Some("sessions"), which) => show_sessions(&pool, which == Some("all")).await?,
         (Some("session-status"), _) => show_session_status(&pool).await?,
         (Some("remove-session"), Some(id)) => {
             let session_id = session::find_id(&pool, id).await?;
             session::remove(&pool, &session_id, Utc::now()).await?;
             println!("Study session removed.");
+        }
+        (Some("forget-session"), Some(_)) => {
+            // Find them all first, so a typo doesn't leave the job half done.
+            let mut ids = Vec::new();
+            for id in &args[2..] {
+                ids.push(session::find_id(&pool, id).await?);
+            }
+            for id in &ids {
+                session::forget(&pool, id).await?;
+            }
+            println!("{} study sessions forgotten.", ids.len());
         }
         (Some("remove-following"), Some(id)) => {
             let session_id = session::find_id(&pool, id).await?;
@@ -830,11 +843,16 @@ async fn show_points(pool: &db::Pool) -> Result<()> {
     Ok(())
 }
 
-async fn show_sessions(pool: &db::Pool) -> Result<()> {
+async fn show_sessions(pool: &db::Pool, all: bool) -> Result<()> {
     let courses = db::courses(pool).await?;
     let now = Utc::now();
-    let sessions =
-        session::between(pool, now - Duration::days(7), now + Duration::days(60)).await?;
+    let (before, after) = if all { (10_000, 10_000) } else { (7, 60) };
+    let sessions = session::between(
+        pool,
+        now - Duration::days(before),
+        now + Duration::days(after),
+    )
+    .await?;
     if sessions.is_empty() {
         println!(
             "No study sessions. Plan one with: lockin-daemon plan-session \"2026-11-18 13:00\" 15:30"

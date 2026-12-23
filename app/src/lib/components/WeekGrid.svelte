@@ -29,6 +29,7 @@
     type Spot,
     type WeekLayout,
   } from "$lib/week/layout";
+  import { frameClass } from "$lib/shop/look.svelte";
   import { blockProgress } from "$lib/week/status";
   import StatusIcon from "./StatusIcon.svelte";
 
@@ -45,7 +46,7 @@
     onOpenDeadline,
     onOpenSession,
     onPlan,
-    pixel = false,
+    border = "round",
     profiles = [],
   }: {
     layout: WeekLayout;
@@ -68,11 +69,18 @@
     onOpenSession: (session: StudySession) => void;
     /** Click on a free place: plan a session there. */
     onPlan: (spot: Spot) => void;
-    /** Pixel corners on the blocks (from the shop). */
-    pixel?: boolean;
+    /** The border around the blocks, from the shop. */
+    border?: string;
     /** For the profile name on a session ("13:00–15:30 · Strict"). */
     profiles?: BlockProfile[];
   } = $props();
+
+  const frame = $derived(frameClass(border));
+
+  /** From an hour and a half there's room for a name on two lines. */
+  function isTall(placed: { rowStart: number; rowEnd: number }): boolean {
+    return (placed.rowEnd - placed.rowStart) * SLOT_MINUTES >= 90;
+  }
 
   /** "13:00–15:30 · Strict", as in the mockup. */
   function sessionLine(session: StudySession): string {
@@ -274,8 +282,8 @@
     {:else if block.status === "cancelled"}
       {@const line = kind ? `${kind} · ${times}` : times}
       <div
-        class="blk cancelled"
-        class:pixel-corners={pixel}
+        class="blk cancelled {frame}"
+        class:tall={isTall(placed)}
         class:selected
         style={position}
         role="button"
@@ -299,8 +307,8 @@
         ? t("block.movedFrom", { from: dayAndTime(block.movedFrom) })
         : t("block.moved")}
       <div
-        class="blk"
-        class:pixel-corners={pixel}
+        class="blk {frame}"
+        class:tall={isTall(placed)}
         class:selected
         style={position}
         role="button"
@@ -336,8 +344,8 @@
     {@const about = sessionAbout(session, courses)}
     {@const position = `grid-column: ${placed.column}; grid-row: ${placed.rowStart} / ${placed.rowEnd}; --lane: ${placed.lane}; --lanes: ${placed.lanes}`}
     <div
-      class="blk session {status}"
-      class:pixel-corners={pixel}
+      class="blk session {status} {frame}"
+      class:tall={isTall(placed)}
       style={position}
       role="button"
       tabindex="0"
@@ -376,8 +384,7 @@
 
   {#if spot}
     <div
-      class="blk session spot"
-      class:pixel-corners={pixel}
+      class="blk session spot {frame}"
       style="grid-column: {spot.column}; grid-row: {spot.rowStart} / {spot.rowEnd}; --lane: 0; --lanes: 1"
       aria-hidden="true"
     >
@@ -398,14 +405,14 @@
 
 <style>
   .grid {
-    /* Sizes from the mockup: 52 px per hour, a 40 px header row,
+    /* Seven days (the mockup has five). Sizes from the mockup: 52 px per hour, a 40 px header row,
        plus a row of chips per deadline on the busiest day. */
     --hour-column: 52px;
     --header-height: calc(40px + var(--chip-rows) * 26px);
     --hour-height: 52px;
 
     display: grid;
-    min-width: 680px;
+    min-width: 720px;
     /* A line every hour, starting under the header row. */
     background-image: repeating-linear-gradient(
       to bottom,
@@ -436,8 +443,8 @@
     flex: none;
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 0 6px;
+    gap: 5px;
+    padding: 0 0 0 6px;
   }
 
   /* A deadline chip: flag, course dot, time (if not 23:59) and title. */
@@ -513,7 +520,7 @@
   .pill {
     margin-left: auto;
     font-size: var(--text-sm);
-    padding: 2px var(--space-2);
+    padding: 2px 7px;
     border-radius: 99px;
     background: var(--pill);
   }
@@ -531,7 +538,7 @@
     /* Overlapping blocks share the day column: each gets 1/lanes of it. */
     width: calc((100% - 8px) / var(--lanes));
     margin: 2px 4px 2px calc(4px + (100% - 8px) * var(--lane) / var(--lanes));
-    padding: 6px 10px;
+    padding: 6px 8px;
     border-radius: var(--radius);
     --fill: color-mix(in srgb, var(--course) var(--course-tint), var(--bg));
     --edge: color-mix(in srgb, var(--course) 55%, var(--bg));
@@ -574,7 +581,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
+    gap: 4px;
     font-size: var(--text-base);
     font-weight: var(--weight-bold);
     color: var(--text);
@@ -583,7 +590,7 @@
   .name {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     min-width: 0;
   }
 
@@ -593,6 +600,23 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+
+  .tall .blk-title {
+    align-items: flex-start;
+  }
+
+  .tall .name {
+    align-items: baseline;
+  }
+
+  .tall .name .ellipsis {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .icon {

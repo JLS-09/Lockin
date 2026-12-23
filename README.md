@@ -65,7 +65,8 @@ study sessions that block distracting apps and websites.
 - **Blocking apps and websites:** your own block profiles (Settings → Block profiles,
   e.g. "Strict" and "Light"), with apps picked from your menu (Flatpaks too) or added by
   program name, and websites. While you study, the daemon closes the apps and blocks the
-  websites in every browser through /etc/hosts; breaks pause it
+  websites in every browser through /etc/hosts; breaks pause it. Profiles stay on each computer, a synced
+  session uses the profile with the same name
 - **Tray icon and notifications** from the daemon, also while the app is closed: the
   tray shows the running session ("Studying · 34 min left") with your break credit, takes
   or ends a break and opens Lockin; notifications come 5 minutes before a session, at
@@ -255,6 +256,7 @@ cargo run -p lockin-daemon -- cloud-sync                  # sync with the cloud 
 Run the daemon without arguments to see all commands, including `rules`, `remove-rule`,
 `remove-feed`, `keep-block` / `ignore-block` / `reset-block` for a manual exception per block,
 `deadlines` / `done-deadline` / `remove-deadline`, and for study sessions `remove-session`,
+`forget-session` (past ones too, for tests),
 `remove-following`, `break`, `resume` and `tick` (what the running daemon
 does every few seconds), and `profiles`, `installed-apps` and `find-process <name>` (what
 the daemon sees of a running app, and whether a profile blocks it) for blocking.

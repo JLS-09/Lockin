@@ -1,0 +1,96 @@
+/*
+ * The shop's borders for the blocks of the week: .frame with .frame-<item>.
+ * A block that can have one says what it's filled with in `--fill` and the color
+ * of its border in `--edge`. They all stand still: nothing here costs anything
+ * while you look at your week.
+ *
+ * The classes are doubled where they have to win from the block's own look in
+ * its component.
+ */
+
+.frame {
+  position: relative;
+  /* Keeps a ::before behind the block's text, but in front of its background. */
+  isolation: isolate;
+}
+
+/* The pulse of a running session follows the shape. */
+.frame.frame.frame::after {
+  border-radius: inherit;
+}
+
+/* Pixel corners and cut corners: a shape cut out of the block. The border is the
+   block itself, showing around the ::before on top of it. */
+.frame-pixel,
+.frame-cut {
+  clip-path: var(--shape);
+}
+
+.frame-pixel.frame-pixel.frame-pixel,
+.frame-cut.frame-cut.frame-cut {
+  background: var(--edge);
+  border-radius: 0;
+}
+
+.frame-pixel::before,
+.frame-cut::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  background: var(--fill);
+  clip-path: var(--shape);
+}
+
+.frame-pixel {
+  --step: 3px;
+  --shape: polygon(
+    0 calc(2 * var(--step)), var(--step) calc(2 * var(--step)), var(--step) var(--step),
+    calc(2 * var(--step)) var(--step), calc(2 * var(--step)) 0,
+    calc(100% - 2 * var(--step)) 0, calc(100% - 2 * var(--step)) var(--step),
+    calc(100% - var(--step)) var(--step), calc(100% - var(--step)) calc(2 * var(--step)),
+    100% calc(2 * var(--step)), 100% calc(100% - 2 * var(--step)),
+    calc(100% - var(--step)) calc(100% - 2 * var(--step)),
+    calc(100% - var(--step)) calc(100% - var(--step)),
+    calc(100% - 2 * var(--step)) calc(100% - var(--step)), calc(100% - 2 * var(--step)) 100%,
+    calc(2 * var(--step)) 100%, calc(2 * var(--step)) calc(100% - var(--step)),
+    var(--step) calc(100% - var(--step)), var(--step) calc(100% - 2 * var(--step)),
+    0 calc(100% - 2 * var(--step))
+  );
+}
+
+.frame-cut {
+  --cut: 11px;
+  --shape: polygon(
+    var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)
+  );
+}
+
+/* Stitched: a seam just inside the edge, like a patch on a jacket. */
+.frame-stitched.frame-stitched.frame-stitched {
+  border-color: transparent;
+}
+
+.frame-stitched::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  z-index: -1;
+  border: 1.5px dashed var(--edge);
+  border-radius: 6px;
+}
+
+/* Hand-drawn: a line that isn't quite straight. */
+.frame-sketch.frame-sketch.frame-sketch {
+  border: 1.5px solid var(--edge);
+  border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px;
+}
+
+/* Glow: a neon line with light around it. */
+.frame-glow.frame-glow.frame-glow {
+  border: 1px solid var(--edge);
+  box-shadow:
+    0 0 9px color-mix(in srgb, var(--edge) 60%, transparent),
+    inset 0 0 12px color-mix(in srgb, var(--edge) 30%, transparent);
+}

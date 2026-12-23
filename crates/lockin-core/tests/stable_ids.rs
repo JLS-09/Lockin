@@ -295,12 +295,12 @@ async fn a_session_starts_once_in_the_log() {
 async fn a_new_profile_can_have_a_renamed_ones_old_name() {
     let pool = db::open_in_memory().await.unwrap();
     let strict = block::add_profile(&pool, "Strict").await.unwrap();
-    ids::make_ids_stable(&pool).await.unwrap();
-    block::rename_profile(&pool, &stable_id("profile", "strict"), "Focus")
+    assert_eq!(strict, stable_id("profile", "strict"));
+    block::rename_profile(&pool, &strict, "Focus")
         .await
         .unwrap();
-    ids::make_ids_stable(&pool).await.unwrap();
-    block::add_profile(&pool, "Strict").await.unwrap();
+    // Before the database opens again, the old name's id is still taken.
+    assert_ne!(block::add_profile(&pool, "Strict").await.unwrap(), strict);
     ids::make_ids_stable(&pool).await.unwrap();
 
     let mut names: Vec<String> = block::profiles(&pool)
@@ -311,10 +311,5 @@ async fn a_new_profile_can_have_a_renamed_ones_old_name() {
         .collect();
     names.sort();
     assert_eq!(names, ["Focus", "Strict"]);
-    assert_ne!(
-        strict,
-        stable_id("profile", "strict"),
-        "made with a random id"
-    );
     assert_eq!(ids::make_ids_stable(&pool).await.unwrap(), 0);
 }

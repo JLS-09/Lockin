@@ -6,7 +6,7 @@
 // the app starts in the right colors at once instead of flashing dark first.
 
 import { api, type ShopItem } from "$lib/api";
-import { confettiAtInput } from "$lib/effects/confetti";
+import { playAtInput } from "$lib/effects/effects";
 import { sheetOf } from "$lib/pets/pets";
 
 const STORAGE_KEY = "lockin.theme";
@@ -48,9 +48,9 @@ class Look {
     return this.#inUse.background ?? "no-background";
   }
 
-  /** Pixel corners on the blocks of the week instead of round ones. */
-  get pixelCorners(): boolean {
-    return this.#inUse.border === "pixel";
+  /** The border around the week's blocks; "round" is the usual one. */
+  get border(): string {
+    return this.#inUse.border ?? "round";
   }
 
   /** Show an item everywhere. Only what it looks like: `api.useItem` saves it. */
@@ -78,8 +78,13 @@ class Look {
   /** You checked something off or finished a session. */
   cheer() {
     this.cheers += 1;
-    if (this.#inUse.effect === "confetti") confettiAtInput();
+    playAtInput(this.#inUse.effect ?? "no-effect");
   }
 }
 
 export const look = new Look();
+
+/** The classes that give a block a border from the shop (styles/frames.css). */
+export function frameClass(border: string): string {
+  return border === "round" ? "" : `frame frame-${border}`;
+}
