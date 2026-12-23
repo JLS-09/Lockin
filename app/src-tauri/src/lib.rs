@@ -375,7 +375,6 @@ struct CurrentSession {
     /// The break rules (`session.rs`), so the page shows "5 min per 30 min".
     credit_minutes: i64,
     credit_every_minutes: i64,
-    break_minutes: i64,
     /// The emergency button: hold this long, costs these points.
     emergency_wait_seconds: i64,
     emergency_penalty_points: i64,
@@ -410,7 +409,6 @@ async fn current_session(pool: State<'_, db::Pool>) -> CommandResult<Option<Curr
         events,
         credit_minutes: session::CREDIT_MINUTES,
         credit_every_minutes: session::CREDIT_EVERY_MINUTES,
-        break_minutes: session::BREAK_MINUTES,
         emergency_wait_seconds: session::EMERGENCY_WAIT_SECONDS,
         emergency_penalty_points: session::EMERGENCY_PENALTY_POINTS,
         points_so_far,

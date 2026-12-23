@@ -196,29 +196,24 @@
     return Math.min(100, Math.max(0, ((time - start) / 1000 / totalSeconds) * 100));
   }
 
-  // Break credit in whole steps for the bar under the number: light = available,
-  // middle = used, dark = still to earn this session.
+  // Break credit as a bar with a part per step you earn: light = available,
+  // middle = used (a break can end anywhere in a step), dark = still to earn.
   const creditSegments = $derived.by(() => {
     if (!running || !current) return [];
     const step = running.creditMinutes * 60;
     const total = Math.max(1, Math.floor(totalSeconds / (running.creditEveryMinutes * 60)));
     const earned = Math.round(current.creditEarnedSeconds / step);
-    const used = Math.ceil(current.creditUsedSeconds / step);
-    return Array.from({ length: total }, (_, i) =>
-      i < used ? "used" : i < earned ? "available" : "later",
-    );
+    return Array.from({ length: total }, (_, i) => ({
+      earned: i < earned,
+      used: Math.min(1, Math.max(0, current.creditUsedSeconds / step - i)) * 100,
+    }));
   });
 
-  /** "Take a 5-min break": less when less credit is left; the full length while there's none yet. */
-  const breakMinutes = $derived.by(() => {
-    if (!running || !current) return 0;
-    const left = Math.floor(current.creditLeftSeconds / 60);
-    return left > 0 ? Math.min(running.breakMinutes, left) : running.breakMinutes;
+  /** How long the current break has lasted. */
+  const breakSeconds = $derived.by(() => {
+    const last = breaks.at(-1);
+    return onBreak && last ? (last.end - last.start) / 1000 : 0;
   });
-  /** "Credit left after this break: 10 min" while on a break. */
-  const creditAfterBreak = $derived(
-    current ? Math.max(0, Math.floor((current.creditLeftSeconds - live.breakSecondsLeft) / 60)) : 0,
-  );
 
   /** One log line per event. */
   function logText(event: SessionEvent): string {
@@ -369,14 +364,13 @@
         {#if onBreak}
           <div class="big-block">
             <span class="what">{t("session.onBreak")}</span>
-            <span class="big">{clockText(live.breakSecondsLeft)}</span>
+            <span class="big">{clockText(breakSeconds)}</span>
             {#if current.breakEndsAt}
               <span class="sub">{t("session.breakHint", { time: formatTime(new Date(current.breakEndsAt)) })}</span>
             {/if}
           </div>
           <div class="actions">
             <button class="btn btn-primary" disabled={live.busy} onclick={() => live.resume()}>{t("session.backToWork")}</button>
-            <span class="chip">{t("session.creditAfter", { minutes: creditAfterBreak })}</span>
           </div>
         {:else}
           <div class="big-block">
@@ -439,12 +433,12 @@
             </span>
           </div>
           <div class="amount">
-            <!-- During a break: what's left once it's over, as in the mockup. -->
-            <span class="number">{onBreak ? creditAfterBreak : Math.floor(current.creditLeftSeconds / 60)}</span>
-            <span class="sub">{t("session.minAvailable")}</span>
+            <!-- Runs down during a break. -->
+            <span class="number">{clockText(current.creditLeftSeconds)}</span>
+            <span class="sub">{t("session.available")}</span>
           </div>
           <div class="segments" aria-hidden="true">
-            {#each creditSegments as segment, i (i)}<span class={segment}></span>{/each}
+            {#each creditSegments as segment, i (i)}<span class:earned={segment.earned} style:--used="{segment.used}%"></span>{/each}
           </div>
           {#if onBreak}
             <button class="btn" disabled={live.busy} onclick={() => live.resume()}>
@@ -457,7 +451,7 @@
               title={current.canTakeBreak ? undefined : t("session.noCredit", { credit: running.creditMinutes, every: running.creditEveryMinutes })}
               onclick={() => live.takeBreak()}
             >
-              {t("session.takeBreak", { minutes: breakMinutes })} <span class="kbd">B</span>
+              {t("session.takeBreak")} <span class="kbd">B</span>
             </button>
           {/if}
         </section>
@@ -869,12 +863,12 @@
     background: var(--surface-active);
   }
 
-  .segments .available {
-    background: var(--control);
-  }
-
-  .segments .used {
-    background: var(--border-dashed);
+  .segments .earned {
+    background: linear-gradient(
+      to right,
+      var(--border-dashed) var(--used),
+      var(--control) var(--used)
+    );
   }
 
   .btn:disabled {

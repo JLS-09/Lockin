@@ -23,8 +23,6 @@ use crate::{new_id, now_text, points};
 pub const CREDIT_EVERY_MINUTES: i64 = 30;
 /// ...earns this many minutes of break credit.
 pub const CREDIT_MINUTES: i64 = 5;
-/// One break lasts at most this long (less when there's less credit left).
-pub const BREAK_MINUTES: i64 = 5;
 /// The emergency stop has to be kept open this long before the session ends.
 /// The daemon enforces the wait (`emergency.rs`).
 pub const EMERGENCY_WAIT_SECONDS: i64 = 120;
@@ -528,9 +526,9 @@ pub fn credit_for(worked_seconds: i64) -> i64 {
 /// Where a session stands at `now`, worked out from its log alone.
 ///
 /// - Study time runs from the start to now (or the end), minus breaks.
-/// - A break lasts until the "resume" in the log, but never longer than
-///   `BREAK_MINUTES` or the credit that was left when it began: then it is over
-///   by itself, even if the daemon hasn't written the "resume" yet.
+/// - A break lasts until the "resume" in the log: you end it when you like. Only
+///   when all the credit is used is it over by itself, even if the daemon hasn't
+///   written the "resume" yet.
 /// - Credit used is the time actually spent on breaks, so a break you end
 ///   early leaves the rest as credit.
 pub fn state(
@@ -595,8 +593,7 @@ pub fn state(
             ("break", None) => {
                 worked += at - counted_to;
                 let left = credit_for(worked) - used;
-                let length = left.min(BREAK_MINUTES * 60);
-                on_break = Some((at, at + length));
+                on_break = Some((at, at + left));
             }
             ("resume", Some((began, _))) => {
                 used += at - began;
@@ -614,7 +611,9 @@ pub fn state(
         }
         Some((began, ends)) => {
             used += until - began;
-            result.break_ends_at = DateTime::from_timestamp(ends, 0).map(time_text);
+            // Never later than the session itself.
+            let latest = ends.min(parse_time(&session.end_at)?.timestamp());
+            result.break_ends_at = DateTime::from_timestamp(latest, 0).map(time_text);
         }
         None => worked += until - counted_to,
     }
@@ -665,8 +664,8 @@ pub async fn start(
     points::watch(pool, &session, &state, now).await
 }
 
-/// Start a break in the running session. It ends by itself after
-/// `BREAK_MINUTES`, or sooner when the credit runs out.
+/// Start a break in the running session. It lasts until you
+/// end it (`resume`), or until the credit runs out.
 pub async fn take_break(pool: &SqlitePool, session_id: &str, now: DateTime<Utc>) -> Result<()> {
     let session = get(pool, session_id).await?;
     let current = state_now(pool, &session, now).await?;

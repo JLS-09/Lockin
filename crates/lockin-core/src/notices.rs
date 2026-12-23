@@ -13,7 +13,7 @@ use sqlx::sqlite::SqlitePool;
 
 use crate::i18n::Texts;
 use crate::model::{SessionEvent, StudySession};
-use crate::session::{self, BREAK_MINUTES, EMERGENCY_PENALTY_POINTS};
+use crate::session::{self, EMERGENCY_PENALTY_POINTS};
 use crate::{block, db, deadline, points, settings};
 
 /// "Study session in 5 min": this long before a session starts.
@@ -366,10 +366,7 @@ pub async fn tray_status(
         }
     };
     let credit_minutes = state.credit_left_seconds / 60;
-    let take_break = state.can_take_break.then(|| {
-        let minutes = credit_minutes.clamp(1, BREAK_MINUTES).to_string();
-        texts.t("tray.takeBreak", &[("minutes", &minutes)])
-    });
+    let take_break = state.can_take_break.then(|| texts.t("tray.takeBreak", &[]));
     Ok(TrayStatus {
         headline,
         credit: Some(texts.t("tray.credit", &[("minutes", &credit_minutes.to_string())])),

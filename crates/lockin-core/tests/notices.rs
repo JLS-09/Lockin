@@ -188,7 +188,7 @@ async fn the_tray_lines() {
         .unwrap();
     assert_eq!(studying.headline, "Studying · 1 h 50 min left");
     assert_eq!(studying.credit.as_deref(), Some("Break credit: 5 min"));
-    assert_eq!(studying.take_break.as_deref(), Some("Take a 5-min break"));
+    assert_eq!(studying.take_break.as_deref(), Some("Take a break"));
 
     session::take_break(&pool, &id, at(4, 13, 40))
         .await
@@ -196,7 +196,7 @@ async fn the_tray_lines() {
     let pause = notices::tray_status(&pool, &texts, at(4, 13, 41))
         .await
         .unwrap();
-    assert_eq!(pause.headline, "On a break until 13:45");
+    assert_eq!(pause.headline, "On a break, until 13:45 at the latest");
     assert!(pause.on_break);
     assert_eq!(pause.take_break, None);
 

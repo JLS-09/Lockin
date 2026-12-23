@@ -289,7 +289,8 @@ pub struct SessionState {
     pub credit_used_seconds: i64,
     /// What's left to spend: earned minus used.
     pub credit_left_seconds: i64,
-    /// During a break: when blocking turns back on. RFC 3339 in UTC.
+    /// During a break: when blocking turns back on by itself, because the credit
+    /// is gone or the session ends. RFC 3339 in UTC.
     pub break_ends_at: Option<String>,
     /// True while working with some credit left.
     pub can_take_break: bool,

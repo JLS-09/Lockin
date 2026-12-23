@@ -352,7 +352,8 @@ async fn studying_earns_break_credit() {
             .is_err()
     );
 
-    // An hour in: 10 minutes of credit. A break, ended after 3 minutes.
+    // An hour in: 10 minutes of credit. A break may take all of it; this one is
+    // ended after 3 minutes.
     session::take_break(&pool, &item.id, start + minutes(60))
         .await
         .unwrap();
@@ -363,7 +364,7 @@ async fn studying_earns_break_credit() {
     assert_eq!(
         state.break_ends_at.as_deref(),
         Some(
-            (start + minutes(65))
+            (start + minutes(70))
                 .to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
                 .as_str()
         )
@@ -372,7 +373,7 @@ async fn studying_earns_break_credit() {
         .await
         .unwrap();
 
-    // The 2 minutes not taken stay as credit; study time doesn't count the break.
+    // The 7 minutes not taken stay as credit; study time doesn't count the break.
     let state = session::state_now(&pool, &item, start + minutes(70))
         .await
         .unwrap();
@@ -381,6 +382,35 @@ async fn studying_earns_break_credit() {
     assert_eq!(state.credit_used_seconds, 3 * 60);
     assert_eq!(state.credit_left_seconds, 7 * 60);
     assert!(state.can_take_break);
+}
+
+/// You end a break when you like: one break can use all the credit you saved up.
+#[tokio::test]
+async fn a_break_lasts_as_long_as_you_like() {
+    let pool = empty_database().await;
+    let item = wednesday_session(&pool).await;
+    let start = at(4, 13, 0);
+    session::start(&pool, &item.id, start, None).await.unwrap();
+    let item = session::get(&pool, &item.id).await.unwrap();
+
+    // An hour and a half in: 15 minutes of credit, 12 of them in one go.
+    session::take_break(&pool, &item.id, start + minutes(90))
+        .await
+        .unwrap();
+    let state = session::state_now(&pool, &item, start + minutes(101))
+        .await
+        .unwrap();
+    assert_eq!(state.phase, "break");
+    assert_eq!(state.credit_left_seconds, 4 * 60);
+    session::resume(&pool, &item.id, start + minutes(102), None)
+        .await
+        .unwrap();
+    let state = session::state_now(&pool, &item, start + minutes(110))
+        .await
+        .unwrap();
+    assert_eq!(state.credit_used_seconds, 12 * 60);
+    assert_eq!(state.credit_left_seconds, 3 * 60);
+    assert_eq!(state.worked_seconds, 98 * 60);
 }
 
 #[tokio::test]

@@ -43,8 +43,8 @@ study sessions that block distracting apps and websites.
 - **Study sessions:** plan them in the week view (click a free place, or N), once or
   every week until the end of the semester. A background daemon (systemd user service) starts and ends them on time,
   also when the app is closed, and syncs the feeds every hour. The Session page shows the
-  running session with its timer, break credit (5 min per 30 min studied, B takes a
-  break), its log and an emergency stop: keep it open for two minutes and the daemon
+  running session with its timer, break credit (5 min per 30 min studied, B starts
+  a break and ends it when you like), its log and an emergency stop: keep it open for two minutes and the daemon
   ends the session, for 50 penalty points and without points for that session (closing it or leaving the page cancels it)
 - **Points and a streak:** 1 point per minute studied, paid out when the session ends
   (breaks and time the computer slept earn nothing). The streak counts the days with

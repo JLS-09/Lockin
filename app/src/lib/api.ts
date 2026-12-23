@@ -262,11 +262,9 @@ export interface CurrentSession {
   session: StudySession;
   state: SessionState;
   events: SessionEvent[];
-  /** The break rules from session.rs: `creditMinutes` per `creditEveryMinutes` studied,
-   *  one break at most `breakMinutes`. */
+  /** The break rule from session.rs: `creditMinutes` per `creditEveryMinutes` studied. */
   creditMinutes: number;
   creditEveryMinutes: number;
-  breakMinutes: number;
   /** The emergency stop: keep it open this long; it costs these points. */
   emergencyWaitSeconds: number;
   emergencyPenaltyPoints: number;
