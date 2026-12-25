@@ -96,13 +96,12 @@ async fn lockin_and_the_desktop_cant_be_blocked() {
             .await
             .is_err()
     );
-    assert!(
-        block::add_program(&pool, &strict, "lockin-daemon")
-            .await
-            .is_err()
-    );
+    // Lockin itself: the app from the package, from a build, and the daemon.
+    for name in ["lockin", "lockin-app", "lockin-daemon"] {
+        assert!(block::add_program(&pool, &strict, name).await.is_err());
+    }
     let lockin = InstalledApp {
-        id: "io.github.jls_09.lockin".into(),
+        id: "io.github.jls09.lockin".into(),
         name: "Lockin".into(),
         exec_names: vec!["lockin".into()],
         flatpak_id: None,

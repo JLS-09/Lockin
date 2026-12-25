@@ -1,0 +1,9 @@
+// Lockin: lets administrators (the wheel group) run lockin-helper without a
+// password, also from the daemon, which runs outside a desktop session. The
+// helper can only change Lockin's own section of /etc/hosts.
+// Anyone else is asked for an administrator's password.
+polkit.addRule(function (action, subject) {
+    if (action.id == "io.github.jls09.lockin.block-websites" && subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});

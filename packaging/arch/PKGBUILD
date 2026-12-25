@@ -1,0 +1,107 @@
+# Maintainer: JLS <https://github.com/JLS-09>
+#
+# Lockin for Arch Linux and CachyOS: the app, the daemon, and the helper that
+# blocks websites. It builds the newest commit on GitHub (main), so push first.
+#
+#   makepkg -si     build and install; the same again to update
+#
+# makepkg writes the version it built into pkgver below. Don't commit that:
+# `git restore PKGBUILD` undoes it.
+
+pkgname=lockin-git
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Class tracker and study sessions that block distracting apps and websites'
+arch=('x86_64')
+url='https://github.com/JLS-09/Lockin'
+license=('MIT')
+depends=(
+  'cairo'
+  'dbus'
+  'gdk-pixbuf2'
+  'glib2'
+  'glibc'
+  'gtk3'
+  'hicolor-icon-theme'
+  'libgcc'
+  'libsoup3'
+  'polkit'
+  'systemd'
+  'webkit2gtk-4.1'
+  'xdg-utils'
+)
+makedepends=('cargo' 'git' 'nodejs' 'pnpm')
+provides=('lockin')
+conflicts=('lockin')
+install=lockin.install
+# !lto: makepkg's link-time optimization breaks the C code in some Rust crates
+#       (SQLite, ring). Rust's own is on, see [profile.release] in Cargo.toml.
+# !debug: that profile strips the programs, so a debug package would be empty.
+options=('!lto' '!debug')
+source=("lockin::git+$url.git")
+sha256sums=('SKIP')
+
+# The version in Cargo.toml, plus the number of commits and the commit itself.
+pkgver() {
+  cd lockin
+  local version
+  version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
+  printf '%s.r%s.g%s' "$version" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+# Everything that needs the network happens here.
+prepare() {
+  cd lockin
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/^host: //p')"
+  cd app
+  pnpm install --frozen-lockfile
+}
+
+# The app has its pages inside the program (custom-protocol), so they're built first.
+# The tests aren't run here: GitHub runs them on every push.
+build() {
+  cd lockin
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  (cd app && pnpm build)
+  cargo build --frozen --release --workspace --features tauri/custom-protocol
+}
+
+package() {
+  cd lockin
+  # The name of the desktop file, its icon and the polkit action. KDE finds the
+  # window's icon through it, so it has to be the identifier in tauri.conf.json.
+  local app_id=io.github.jls09.lockin
+  local helper=/usr/lib/lockin/lockin-helper
+
+  # The programs.
+  install -Dm755 target/release/lockin-app "$pkgdir/usr/bin/lockin"
+  install -Dm755 target/release/lockin-daemon "$pkgdir/usr/bin/lockin-daemon"
+  install -Dm755 target/release/lockin-helper "$pkgdir$helper"
+
+  # The daemon's service, for every user (each switches it on themselves).
+  install -Dm644 tools/lockin.service "$pkgdir/usr/lib/systemd/user/lockin.service"
+  sed -i 's|^ExecStart=.*|ExecStart=/usr/bin/lockin-daemon run|' \
+    "$pkgdir/usr/lib/systemd/user/lockin.service"
+
+  # polkit: the action names the helper's path, the rule says who may use it.
+  install -Dm644 "tools/polkit/$app_id.policy" \
+    "$pkgdir/usr/share/polkit-1/actions/$app_id.policy"
+  sed -i "s|/usr/local/lib/lockin/lockin-helper|$helper|" \
+    "$pkgdir/usr/share/polkit-1/actions/$app_id.policy"
+  install -Dm644 packaging/arch/lockin.rules "$pkgdir/usr/share/polkit-1/rules.d/50-lockin.rules"
+
+  # The menu entry (also for lockin:// invite links) and the icon.
+  install -Dm644 "packaging/arch/$app_id.desktop" \
+    "$pkgdir/usr/share/applications/$app_id.desktop"
+  install -Dm644 assets/logo/svg/lockin-icon-dark.svg \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/$app_id.svg"
+  local size
+  for size in 32 64 128; do
+    install -Dm644 "app/src-tauri/icons/${size}x${size}.png" \
+      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/$app_id.png"
+  done
+
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

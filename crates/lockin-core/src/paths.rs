@@ -10,7 +10,7 @@ use anyhow::{Context, Result};
 use directories::ProjectDirs;
 
 fn project_dirs() -> Result<ProjectDirs> {
-    ProjectDirs::from("io.github", "jls_09", "lockin").context("could not find the home directory")
+    ProjectDirs::from("io.github", "jls09", "lockin").context("could not find the home directory")
 }
 
 /// ~/.config/lockin/

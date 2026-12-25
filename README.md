@@ -9,11 +9,10 @@ A personal desktop app that keeps track of my class schedule and helps me actual
 it imports the schedule from TimeEdit, tracks what still needs doing per class, and runs
 study sessions that block distracting apps and websites.
 
-> **Status:** phases 1 to 4 of 6 are done: the TimeEdit import, the class tracking app
-> (week view, activities, templates, semester overview), deadlines (by hand and from
-> Ufora, with the Urgent list) and study mode (a daemon that runs your study sessions,
-> blocks apps and websites, and shows a tray icon and notifications) work. Built first for CachyOS with
-> KDE Plasma, with Windows and macOS support planned later.
+> **Status:** everything on the roadmap works, on Arch Linux and CachyOS with KDE Plasma:
+> tracking classes and deadlines, study sessions that block apps and websites, cloud sync,
+> and points with a shop. There's a [package](#installing-arch-linux-and-cachyos). Windows
+> and macOS support may come later.
 
 ## Features
 
@@ -85,10 +84,6 @@ study sessions that block distracting apps and websites.
   shares one Supabase project and sees only their own data; feed links are encrypted
   before they leave your computer
 
-**Planned**
-
-- **A package** to install, instead of building Lockin yourself
-
 ## How it works
 
 ```
@@ -111,7 +106,7 @@ TimeEdit / Ufora feeds ──► lockin-daemon ──► SQLite ◄── Tauri 
 | Backend and daemon | Rust (Cargo workspace), tokio |
 | Database | SQLite via [sqlx](https://github.com/launchbadge/sqlx) |
 | Calendar parsing | [icalendar](https://crates.io/crates/icalendar) |
-| Cloud (planned) | Supabase (Postgres) |
+| Cloud | Supabase (Postgres) |
 
 ## Project structure
 
@@ -122,7 +117,7 @@ crates/
   lockin-helper/     root helper that blocks websites in /etc/hosts (through polkit)
 app/
   src/
-    routes/          pages: week (/), semester, settings, and placeholders for later phases
+    routes/          pages: week (/), semester, settings, session, urgent, stats, shop
     lib/api.ts       typed wrappers around the Tauri commands
     lib/components/  week grid, panels, activity rows, …
     lib/week/        layout and status logic for the week and semester views
@@ -131,6 +126,7 @@ app/
     lib/styles/      design tokens (tokens.css) and shared styles
   src-tauri/         Tauri (Rust) side of the app: thin commands over lockin-core
 assets/logo/         logo and icon sources (SVG, PNG)
+packaging/arch/      the package for Arch Linux and CachyOS (PKGBUILD)
 supabase/            the cloud database: schema migrations, their tests and setup steps
 tools/               scripts: daemon install (lockin.service), logo exports, desktop entry,
                      cloud schema tests
@@ -138,7 +134,33 @@ tools/               scripts: daemon install (lockin.service), logo exports, des
 
 Data is stored in `~/.local/share/lockin/lockin.db`, config in `~/.config/lockin/`.
 
+## Installing (Arch Linux and CachyOS)
+
+```bash
+sudo pacman -Syu --needed base-devel git
+git clone https://github.com/JLS-09/Lockin.git
+cd Lockin/packaging/arch
+makepkg -si                              # builds the newest version and installs it
+systemctl --user enable --now lockin     # starts the daemon, now and after every login
+```
+
+That's everything: the app is in the menu as Lockin, and the daemon, the tray icon and
+website blocking work. Websites are blocked without asking for a password if your user is
+in the `wheel` group, like any administrator on Arch.
+
+- **Update:** `git restore PKGBUILD && git pull && makepkg -si` in the same folder (makepkg
+  writes the version into `PKGBUILD`, the restore undoes that), then
+  `systemctl --user restart lockin`, and open the app again.
+- **Remove:** `systemctl --user disable --now lockin`, then `sudo pacman -Rns lockin-git`.
+  That also unblocks the websites. Your data stays in `~/.local/share/lockin` and
+  `~/.config/lockin`.
+- **Did you run Lockin from a build before?** Remove those parts first, or they go before
+  the package's: `tools/install-daemon.sh --remove`, `tools/install-desktop-entry.sh --remove`
+  and `tools/install-helper.sh --remove`. Your data stays.
+
 ## Building
+
+This is for working on Lockin. To use it, install the package above.
 
 Requirements: Rust (stable), Node.js with pnpm, and the
 [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your OS.
@@ -163,7 +185,8 @@ link, and your Ufora calendar link for deadlines.
 ### The daemon
 
 The daemon starts and ends study sessions on time and syncs the feeds every hour, also
-when the app is closed. Install it as a systemd user service (Linux):
+when the app is closed. The package has it; for a build of your own, install it as a
+systemd user service (Linux):
 
 ```bash
 tools/install-daemon.sh            # build, install to ~/.local/bin and start lockin.service
@@ -175,11 +198,12 @@ tools/install-daemon.sh --remove   # stop and remove it again (your data stays)
 Run the script again after pulling changes. Without installing, `cargo run -p
 lockin-daemon -- run` runs it in the terminal until Ctrl+C; only one daemon runs at a time.
 
-### Blocking websites (one-time setup)
+### Blocking websites
 
 Websites are blocked through Lockin's own section of `/etc/hosts`, which works in every
 browser (also with DNS-over-HTTPS) without restarting it, within about a minute. Only
-root may change that file, so the daemon asks a small helper through polkit:
+root may change that file, so the daemon asks a small helper through polkit. The package
+has it; for a build of your own:
 
 ```bash
 tools/install-helper.sh            # installs lockin-helper and a polkit rule (asks for sudo once)
@@ -225,7 +249,8 @@ marked cancelled.
 
 ### From the command line
 
-The daemon is also a small command-line tool on the same database:
+The daemon is also a small command-line tool on the same database. With the package
+installed, type `lockin-daemon` instead of `cargo run -p lockin-daemon --`:
 
 ```bash
 cargo run -p lockin-daemon -- sync "<TimeEdit or Ufora URL>"  # save the feed and import it
@@ -300,7 +325,7 @@ checks on every push.
 4. **Study mode:** daemon as a service, blocking, breaks, tray and notifications *(done)*
 5. **Cloud sync** with Supabase: one shared project, an account per person (with an
    invite code), works offline, on several computers *(done)*
-6. **Motivation and insight:** points, streaks, statistics and the shop
+6. **Motivation and insight:** points, streaks, statistics and the shop *(done)*
 
 ## License
 

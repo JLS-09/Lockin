@@ -358,7 +358,7 @@ pub async fn show_test(pool: &db::Pool) -> Result<(), String> {
 pub fn open_app(session_page: bool) -> Result<(), String> {
     let Some(mut command) = apps::lockin_app_command() else {
         return Err(
-            "Lockin's desktop file isn't installed: run tools/install-desktop-entry.sh".to_string(),
+            "Lockin's desktop file isn't installed (for a build of your own: run tools/install-desktop-entry.sh)".to_string(),
         );
     };
     if session_page {

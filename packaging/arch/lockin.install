@@ -1,0 +1,31 @@
+# What pacman runs around installing, updating and removing Lockin.
+
+post_install() {
+  cat <<'EOF'
+==> Start Lockin's daemon, as yourself (not with sudo). It runs your study
+    sessions, now and after every login:
+      systemctl --user enable --now lockin
+==> Blocking websites works for users in the wheel group (administrators).
+EOF
+}
+
+post_upgrade() {
+  cat <<'EOF'
+==> Switch to the new Lockin daemon (a running study session carries on):
+      systemctl --user restart lockin
+    If Lockin is open, close it and open it again.
+EOF
+}
+
+# Take Lockin's websites out of /etc/hosts, or they'd stay blocked forever.
+pre_remove() {
+  /usr/lib/lockin/lockin-helper unblock || true
+}
+
+post_remove() {
+  cat <<'EOF'
+==> If the daemon still runs, stop it, as yourself:
+      systemctl --user disable --now lockin
+    Your data stays in ~/.local/share/lockin and ~/.config/lockin.
+EOF
+}

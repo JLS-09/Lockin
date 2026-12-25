@@ -3,12 +3,13 @@
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <!-- Lockin: lets the daemon run lockin-helper as root through pkexec.
      The helper can only change Lockin's own section of /etc/hosts.
-     Installed by tools/install-helper.sh, together with a rule that allows
-     your user without a password (50-lockin.rules). -->
+     Installed by the package (which changes the path below to its own) or by
+     tools/install-helper.sh, together with a rule that allows your user
+     without a password (50-lockin.rules). -->
 <policyconfig>
   <vendor>Lockin</vendor>
   <vendor_url>https://github.com/JLS-09/Lockin</vendor_url>
-  <action id="io.github.jls_09.lockin.block-websites">
+  <action id="io.github.jls09.lockin.block-websites">
     <description>Block websites during a study session</description>
     <description xml:lang="nl">Websites blokkeren tijdens een studiesessie</description>
     <message>Lockin wants to block websites during your study session</message>

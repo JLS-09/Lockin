@@ -1,0 +1,6 @@
+# What makepkg makes here: the clone, the build and the package.
+/lockin/
+/src/
+/pkg/
+*.pkg.tar*
+*.log

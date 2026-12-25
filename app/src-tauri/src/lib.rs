@@ -912,11 +912,11 @@ async fn set_block_ignored(
 pub fn run() {
     // On Wayland, KDE finds the window's icon through its app id: it shows the icon
     // of `<app id>.desktop`. GTK takes that id from the program name, which is
-    // otherwise the binary's file name (`lockin-app` in dev, `lockin` when bundled).
+    // otherwise the binary's file name (`lockin-app` in dev, `lockin` from the package).
     // Setting it before Tauri starts GTK gives one fixed id everywhere:
     // the `identifier` from tauri.conf.json.
     #[cfg(target_os = "linux")]
-    glib::set_prgname(Some("io.github.jls_09.lockin"));
+    glib::set_prgname(Some("io.github.jls09.lockin"));
 
     tauri::Builder::default()
         // Only one Lockin at a time: starting it again (e.g. "Open Lockin" in

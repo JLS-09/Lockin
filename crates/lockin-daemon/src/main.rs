@@ -19,7 +19,7 @@ const USAGE: &str = "usage: lockin-daemon <command>
 
   run                      the background service: starts and ends study sessions
                            on time and syncs the feeds every hour (lockin.service
-                           runs this; tools/install-daemon.sh installs it)
+                           runs this; start it with systemctl --user)
   status                   ask the running daemon whether it's up and when it last synced
 
   sync                     fetch all saved feeds again

@@ -5,16 +5,17 @@
 # opens Settings → Account with the code filled in.
 #
 # Why: on Wayland the window icon is ignored. KDE looks for a .desktop file
-# named after the window's app id (io.github.jls_09.lockin, set in
+# named after the window's app id (io.github.jls09.lockin, set in
 # app/src-tauri/src/lib.rs) and shows that file's icon.
-# A packaged install (later) puts these files in place itself.
+# The Arch package brings its own. Don't keep both: this one goes first, so
+# "Open Lockin" would start your dev build and Lockin is gone from the menu.
 #
 # Usage: tools/install-desktop-entry.sh           install or update
 #        tools/install-desktop-entry.sh --remove  remove again
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-app_id=io.github.jls_09.lockin
+app_id=io.github.jls09.lockin
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
 desktop_file="$data/applications/$app_id.desktop"
 icon_file="$data/icons/hicolor/scalable/apps/$app_id.svg"
@@ -40,6 +41,9 @@ NoDisplay=true
 MimeType=x-scheme-handler/lockin;
 EOF
   echo "Installed $desktop_file and $icon_file"
+  if [[ -e "/usr/share/applications/$app_id.desktop" ]]; then
+    echo "Note: this hides the installed Lockin package. Undo it with: $0 --remove"
+  fi
   # lockin:// links open Lockin.
   if command -v xdg-mime > /dev/null; then
     xdg-mime default "$app_id.desktop" x-scheme-handler/lockin

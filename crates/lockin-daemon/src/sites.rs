@@ -1,9 +1,10 @@
 //! Blocking websites while you study, through Lockin's section of /etc/hosts.
 //!
 //! Only root may change /etc/hosts, so the daemon asks lockin-helper to do it,
-//! through polkit: `pkexec /usr/local/lib/lockin/lockin-helper block youtube.com`.
-//! tools/install-helper.sh installs the helper and a polkit rule that lets your
-//! user run it without a password.
+//! through polkit: `pkexec /usr/lib/lockin/lockin-helper block youtube.com`.
+//! The package installs the helper and a polkit rule that lets your user run it
+//! without a password; tools/install-helper.sh does the same for a build of
+//! your own.
 //!
 //! Every couple of seconds the daemon says which websites should be blocked
 //! (none on a break or without a session). The helper only runs when that
@@ -15,8 +16,12 @@ use std::time::{Duration, Instant};
 
 use lockin_helper::hosts;
 
-/// Where tools/install-helper.sh puts the helper (polkit names this exact path).
-pub const HELPER_PATH: &str = "/usr/local/lib/lockin/lockin-helper";
+/// Where the helper can be, the first one that exists is used: from the package,
+/// or from tools/install-helper.sh. The polkit action names the same path.
+pub const HELPER_PATHS: [&str; 2] = [
+    "/usr/lib/lockin/lockin-helper",
+    "/usr/local/lib/lockin/lockin-helper",
+];
 /// After a failure, the same change is tried again after this long.
 const RETRY_SECONDS: u64 = 60;
 /// The helper is stopped if it takes longer than this (polkit could wait for a password).
@@ -26,7 +31,7 @@ const HELPER_TIMEOUT_SECONDS: u64 = 30;
 pub struct SiteBlocker {
     /// The last change that failed, and when: not tried again right away.
     failed: Option<(Vec<String>, Instant)>,
-    /// Why websites can't be blocked right now, for the app ("run install-helper.sh").
+    /// Why websites can't be blocked right now, for the app ("the helper isn't installed").
     pub problem: Option<String>,
 }
 
@@ -43,12 +48,13 @@ fn helper_command() -> Result<Vec<String>, String> {
     if let Ok(command) = std::env::var("LOCKIN_HELPER_COMMAND") {
         return Ok(command.split_whitespace().map(String::from).collect());
     }
-    if !Path::new(HELPER_PATH).exists() {
+    let Some(helper) = HELPER_PATHS.iter().find(|path| Path::new(path).exists()) else {
         return Err(
-            "website blocking isn't set up yet: run tools/install-helper.sh once".to_string(),
+            "lockin-helper isn't installed (without the package: run tools/install-helper.sh once)"
+                .to_string(),
         );
-    }
-    Ok(vec!["pkexec".to_string(), HELPER_PATH.to_string()])
+    };
+    Ok(vec!["pkexec".to_string(), helper.to_string()])
 }
 
 impl SiteBlocker {
@@ -119,7 +125,7 @@ async fn run_helper(wanted: &[String]) -> Result<(), String> {
     // pkexec exits with 126/127 when polkit refuses or the dialog is closed.
     Err(match output.status.code() {
         Some(126) | Some(127) => format!(
-            "polkit didn't allow lockin-helper ({stderr}); run tools/install-helper.sh again"
+            "polkit didn't allow lockin-helper ({stderr}); is your user in the wheel group?"
         ),
         _ if stderr.is_empty() => "lockin-helper failed".to_string(),
         _ => stderr,

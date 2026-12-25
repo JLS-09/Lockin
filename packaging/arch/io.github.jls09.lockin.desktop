@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Lockin
+GenericName=Class Tracker
+GenericName[nl]=Lesplanner
+Comment=Class tracker and study sessions
+Comment[nl]=Lessen bijhouden en studiesessies
+Exec=lockin %u
+Icon=io.github.jls09.lockin
+StartupWMClass=io.github.jls09.lockin
+Categories=Education;
+Keywords=study;schedule;deadline;studeren;lesrooster;
+MimeType=x-scheme-handler/lockin;

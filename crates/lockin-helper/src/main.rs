@@ -1,9 +1,9 @@
 //! lockin-helper: the small program that blocks websites, as root.
 //!
 //! Only root may change /etc/hosts. The daemon starts this helper through
-//! polkit (`pkexec /usr/local/lib/lockin/lockin-helper block youtube.com`), and
-//! a polkit rule installed by tools/install-helper.sh lets your user do that
-//! without a password. It can do nothing else: change Lockin's own section of
+//! polkit (`pkexec /usr/lib/lockin/lockin-helper block youtube.com`), and a
+//! polkit rule, from the package or tools/install-helper.sh, lets your user do
+//! that without a password. It can do nothing else: change Lockin's own section of
 //! /etc/hosts (see `hosts.rs`), with checked domain names.
 //!
 //!   lockin-helper block <domain>...   block exactly these websites

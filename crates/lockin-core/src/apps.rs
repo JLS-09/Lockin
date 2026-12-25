@@ -33,11 +33,13 @@ use crate::model::BlockedApp;
 pub const COMM_LENGTH: usize = 15;
 
 /// Lockin's own desktop file id: it can never be blocked.
-pub const LOCKIN_APP_ID: &str = "io.github.jls_09.lockin";
+pub const LOCKIN_APP_ID: &str = "io.github.jls09.lockin";
 
 /// Programs that are never closed, whatever a profile says: Lockin itself and
 /// the parts of the desktop you need to keep working.
 pub const PROTECTED: &[&str] = &[
+    // The app: "lockin" from the package, "lockin-app" from a build of your own.
+    "lockin",
     "lockin-app",
     "lockin-daemon",
     "plasmashell",
@@ -441,7 +443,7 @@ fn application_dirs() -> Vec<PathBuf> {
 }
 
 /// How to start the Lockin app: the `Exec=` of its desktop file (installed by
-/// tools/install-desktop-entry.sh, or by a package later), without "%U" and the
+/// the package, or by tools/install-desktop-entry.sh), without "%U" and the
 /// like. None when it isn't installed.
 pub fn lockin_app_command() -> Option<Vec<String>> {
     for dir in application_dirs() {

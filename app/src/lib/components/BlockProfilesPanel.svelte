@@ -2,7 +2,7 @@
   // Settings → Block profiles: your own lists of apps a study session closes and
   // websites it blocks, e.g. "Strict" and "Light". Lockin ships none: everyone's
   // distractions differ. Websites are typed ("youtube.com"); they're blocked
-  // through /etc/hosts, which needs a one-time setup (tools/install-helper.sh).
+  // through /etc/hosts, which needs lockin-helper (from the package, or tools/install-helper.sh).
   // Not in the mockups; built from the panels' pieces (the course template cards).
   //
   // Each profile shows its apps as chips. "Add app" opens a searchable list of
